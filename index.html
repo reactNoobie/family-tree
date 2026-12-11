@@ -90,6 +90,54 @@
       background: #E5D4E7;
       border-radius: 999px;
     }
+
+    @keyframes dashFlow {
+      to { stroke-dashoffset: -24; }
+    }
+
+    .link-active {
+      stroke-dasharray: 8 4;
+      animation: dashFlow 0.85s linear infinite;
+      filter: drop-shadow(0 0 5px rgba(236, 72, 153, 0.55));
+      transition: opacity 0.2s ease;
+    }
+
+    .link-dim {
+      opacity: 0.22;
+      transition: opacity 0.2s ease;
+    }
+
+    .card-selected {
+      box-shadow: 0 0 0 3px #EC4899, 0 14px 30px -6px rgba(236, 72, 153, 0.28) !important;
+      transform: translateY(-2px) scale(1.03);
+      z-index: 10;
+    }
+
+    .card-related {
+      box-shadow: 0 0 0 2px #F9A8D4, 0 10px 24px -6px rgba(139, 92, 146, 0.18) !important;
+      z-index: 5;
+    }
+
+    .card-dim {
+      opacity: 0.52;
+    }
+
+    .card-blurred {
+      filter: blur(1.4px);
+      opacity: 0.78;
+      transition: filter 0.2s ease, opacity 0.2s ease, transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s ease;
+    }
+
+    .card-blurred .card-avatar-wrap {
+      filter: blur(1.8px) grayscale(35%);
+    }
+
+    .card-blurred:hover,
+    .card-blurred.card-selected,
+    .card-blurred.card-related {
+      filter: blur(0.4px);
+      opacity: 0.94;
+    }
   </style>
 </head>
 <body class="flex flex-col h-full w-full">
@@ -257,6 +305,15 @@
             </div>
           </div>
 
+          <!-- Divorced toggle (shown when adding a Spouse) -->
+          <div id="spouse-divorced-wrap" class="hidden flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white border border-pink-200">
+            <span class="text-xs font-bold text-[#3D314A]">💔 Divorced</span>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input id="rel-spouse-divorced" type="checkbox" class="sr-only peer" />
+              <div class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:bg-rose-400 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+            </label>
+          </div>
+
           <!-- Existing Person Picker -->
           <div id="existing-person-wrap" class="hidden">
             <label for="existing-person-select" class="block text-xs font-bold uppercase tracking-wide text-[#7C6F89] mb-1">Select From Tree</label>
@@ -299,6 +356,43 @@
           </div>
         </div>
 
+        <!-- Living Status -->
+        <div>
+          <span class="block text-xs font-bold uppercase tracking-wide text-[#7C6F89] mb-1.5">Living Status</span>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="btn-status-alive" class="py-2 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5">
+              <span>🌿</span><span>Alive</span>
+            </button>
+            <button type="button" id="btn-status-dead" class="py-2 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5">
+              <span>🕊️</span><span>Dead</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Death Details (shown when Dead is selected) -->
+        <div id="death-details-wrap" class="hidden space-y-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="member-dod" class="block text-xs font-bold uppercase tracking-wide text-[#7C6F89] mb-1">Date of Death</label>
+              <input id="member-dod" type="date" class="w-full px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-rose-400 focus:outline-none text-sm transition" />
+            </div>
+            <div>
+              <label for="member-pod" class="block text-xs font-bold uppercase tracking-wide text-[#7C6F89] mb-1">Place of Death</label>
+              <input id="member-pod" type="text" class="w-full px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-rose-400 focus:outline-none text-sm transition" />
+            </div>
+          </div>
+          <div>
+            <label for="member-cod" class="block text-xs font-bold uppercase tracking-wide text-[#7C6F89] mb-1">Cause of Death</label>
+            <input id="member-cod" type="text" class="w-full px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-rose-400 focus:outline-none text-sm transition" />
+          </div>
+        </div>
+
+        <!-- Edit Spouse Divorced Toggles (shown in Edit mode when person has spouses) -->
+        <div id="edit-spouses-wrap" class="hidden space-y-2 p-3.5 rounded-2xl bg-pink-50/50 border border-pink-100">
+          <span class="block text-xs font-bold uppercase tracking-wide text-[#7C6F89]">Marriage Status</span>
+          <div id="edit-spouses-list" class="space-y-2"></div>
+        </div>
+
         <!-- Card Color Theme -->
         <div id="color-picker-wrap">
           <span class="block text-xs font-bold uppercase tracking-wide text-[#7C6F89] mb-1.5">Card Pastel Color</span>
@@ -321,7 +415,7 @@
   </div>
 
   <!-- Person Quick Action / Detail Modal -->
-  <div id="detail-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#3D314A]/30 modal-backdrop">
+  <div id="detail-modal" class="hidden fixed inset-0 z-50 flex items-end justify-center p-0 sm:p-4 bg-[#3D314A]/30 modal-backdrop">
     <div class="w-full sm:max-w-sm bg-white rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 cute-shadow border border-pink-100 animate-pop">
       <div class="flex items-start justify-between mb-3">
         <div class="flex items-center gap-3 min-w-0">
@@ -394,7 +488,7 @@
       const CARD_H = 128;
       const SPOUSE_GAP = 34;
       const SIBLING_GAP = 42;
-      const GEN_GAP = 92;
+      const GEN_GAP = 108;
 
       const PASTEL_SWATCHES = [
         '#F472B6', // Rose Pink
@@ -420,7 +514,8 @@
       // --- State ---
       let state = {
         rootId: null,
-        people: {} // id -> { id, name, dob, pob, photo, color, spouseIds: [], parentIds: [] }
+        people: {}, // id -> { id, name, dob, pob, status, dod, pod, cod, photo, color, spouseIds: [], parentIds: [] }
+        divorcedPairs: {} // "idA|idB" -> true
       };
 
       // Viewport transform
@@ -434,6 +529,7 @@
       let pendingPhotoData = null;
       let selectedColor = 'pink';
       let detailPersonId = null;
+      let selectedPersonId = null;
       let confirmCallback = null;
 
       // --- DOM Elements ---
@@ -736,11 +832,36 @@
         return list;
       }
 
-      function addSpouseRelation(aId, bId) {
+      function getPairKey(aId, bId) {
+        return [aId, bId].sort().join('|');
+      }
+
+      function isDivorcedPair(aId, bId) {
+        return Boolean(state.divorcedPairs && state.divorcedPairs[getPairKey(aId, bId)]);
+      }
+
+      function setDivorcedPair(aId, bId, divorced) {
+        if (!state.divorcedPairs) state.divorcedPairs = {};
+        const key = getPairKey(aId, bId);
+        if (divorced) state.divorcedPairs[key] = true;
+        else delete state.divorcedPairs[key];
+      }
+
+      function isPersonDivorced(p) {
+        if (!p || !p.spouseIds || p.spouseIds.length === 0) return false;
+        return p.spouseIds.every(sid => isDivorcedPair(p.id, sid));
+      }
+
+      function isPersonDead(p) {
+        return Boolean(p && p.status === 'dead');
+      }
+
+      function addSpouseRelation(aId, bId, divorced = false) {
         const a = state.people[aId], b = state.people[bId];
         if (!a || !b || aId === bId) return;
         if (!a.spouseIds.includes(bId)) a.spouseIds.push(bId);
         if (!b.spouseIds.includes(aId)) b.spouseIds.push(aId);
+        setDivorcedPair(aId, bId, divorced);
       }
 
       function deletePerson(id) {
@@ -752,12 +873,18 @@
           renderApp();
           return;
         }
+        if (state.divorcedPairs) {
+          for (const k of Object.keys(state.divorcedPairs)) {
+            if (k.split('|').includes(id)) delete state.divorcedPairs[k];
+          }
+        }
         for (const p of Object.values(state.people)) {
           p.spouseIds = (p.spouseIds || []).filter(sid => sid !== id);
           p.parentIds = (p.parentIds || []).filter(pid => pid !== id);
           if (p.fatherId === id) p.fatherId = null;
           if (p.motherId === id) p.motherId = null;
         }
+        if (selectedPersonId === id) selectedPersonId = null;
         delete state.people[id];
         if (state.rootId === id) {
           state.rootId = Object.keys(state.people)[0];
@@ -1004,6 +1131,9 @@
 
             links.push({
               type: 'spouse',
+              aId: p.id,
+              bId: sid,
+              divorced: isDivorcedPair(p.id, sid),
               x1: left.x + CARD_W,
               y1: left.y + CARD_H / 2,
               x2: right.x,
@@ -1023,6 +1153,8 @@
           familyGroups[key].childIds.push(p.id);
         }
 
+        // Compute horizontal spans and assign staggered busY lanes per generation gap to prevent line overlaps
+        const rawFamLinks = [];
         for (const grp of Object.values(familyGroups)) {
           let originX, originY;
           if (grp.parentIds.length >= 2) {
@@ -1045,14 +1177,47 @@
             y: nodePos[cid].y
           }));
 
-          const busY = Math.min(...childrenCoords.map(c => c.y)) - GEN_GAP * 0.48;
-          links.push({
+          const childY = Math.min(...childrenCoords.map(c => c.y));
+          const xs = [originX, ...childrenCoords.map(c => c.x)];
+          rawFamLinks.push({
             type: 'family',
+            parentIds: grp.parentIds,
             originX,
             originY,
-            busY,
+            childY,
+            minX: Math.min(...xs),
+            maxX: Math.max(...xs),
             children: childrenCoords
           });
+        }
+
+        // Group by childY (generation boundary) and assign non-overlapping horizontal lanes
+        const byGenGap = {};
+        for (const fl of rawFamLinks) {
+          const k = Math.round(fl.childY);
+          if (!byGenGap[k]) byGenGap[k] = [];
+          byGenGap[k].push(fl);
+        }
+
+        for (const gapList of Object.values(byGenGap)) {
+          gapList.sort((a, b) => a.minX - b.minX);
+          const lanes = []; // stores maxX of last interval in each lane
+          for (const fl of gapList) {
+            let laneIdx = lanes.findIndex(endX => endX + 18 < fl.minX);
+            if (laneIdx === -1) {
+              laneIdx = lanes.length;
+              lanes.push(fl.maxX);
+            } else {
+              lanes[laneIdx] = fl.maxX;
+            }
+            fl.laneIdx = laneIdx;
+          }
+          const totalLanes = Math.max(1, lanes.length);
+          for (const fl of gapList) {
+            const ratio = totalLanes === 1 ? 0.48 : (0.24 + (fl.laneIdx / (totalLanes - 1)) * 0.52);
+            fl.busY = fl.childY - GEN_GAP * ratio;
+            links.push(fl);
+          }
         }
 
         layoutCache = {
@@ -1074,46 +1239,112 @@
         nodesContainer.style.width = bounds.width + 'px';
         nodesContainer.style.height = bounds.height + 'px';
 
-        // Render SVG Links
-        let svgHtml = '';
-        for (const link of links) {
-          if (link.type === 'spouse') {
-            if (link.adjacent) {
-              const mx = (link.x1 + link.x2) / 2;
-              const my = link.y1;
-              svgHtml += `
-                <line x1="${link.x1}" y1="${my}" x2="${link.x2}" y2="${my}" stroke="#F472B6" stroke-width="2.5" stroke-dasharray="5 4" stroke-linecap="round" />
-                <circle cx="${mx}" cy="${my}" r="10" fill="#FFF1F6" stroke="#FBCFE8" stroke-width="1.5" />
-                <text x="${mx}" y="${my + 3.5}" text-anchor="middle" font-size="10" fill="#EC4899">♥</text>
-              `;
-            } else {
-              // Curved arc for non-adjacent spouses
-              const mx = (link.x1 + link.x2) / 2;
-              const cy = link.y1 - 42;
-              svgHtml += `
-                <path d="M ${link.x1} ${link.y1} Q ${mx} ${cy} ${link.x2} ${link.y2}" fill="none" stroke="#F472B6" stroke-width="2.2" stroke-dasharray="5 4" />
-                <circle cx="${mx}" cy="${(link.y1 + cy) / 2}" r="9" fill="#FFF1F6" stroke="#FBCFE8" stroke-width="1.5" />
-                <text x="${mx}" y="${(link.y1 + cy) / 2 + 3.5}" text-anchor="middle" font-size="9" fill="#EC4899">♥</text>
-              `;
-            }
-          } else if (link.type === 'family') {
-            // Vertical stem from parent(s) to busY
-            svgHtml += `<path d="M ${link.originX} ${link.originY} L ${link.originX} ${link.busY}" fill="none" stroke="#CBD5E1" stroke-width="2.5" stroke-linecap="round" />`;
-            // Horizontal bus spanning originX and all children
-            const xs = [link.originX, ...link.children.map(c => c.x)];
-            const minBusX = Math.min(...xs);
-            const maxBusX = Math.max(...xs);
-            if (maxBusX > minBusX) {
-              svgHtml += `<path d="M ${minBusX} ${link.busY} L ${maxBusX} ${link.busY}" fill="none" stroke="#CBD5E1" stroke-width="2.5" stroke-linecap="round" />`;
-            }
-            // Drops to each child
-            for (const ch of link.children) {
-              svgHtml += `<path d="M ${ch.x} ${link.busY} L ${ch.x} ${ch.y}" fill="none" stroke="#CBD5E1" stroke-width="2.5" stroke-linecap="round" />`;
-              svgHtml += `<circle cx="${ch.x}" cy="${ch.y}" r="3.5" fill="#94A3B8" />`;
+        // Determine selected person's branch: self + spouse(s) + all descendants (and their spouses)
+        const sel = selectedPersonId && state.people[selectedPersonId] ? state.people[selectedPersonId] : null;
+        const relatedIds = new Set();
+        const descendantIds = new Set();
+        if (sel) {
+          relatedIds.add(sel.id);
+          for (const sid of (sel.spouseIds || [])) relatedIds.add(sid);
+          const q = [sel.id];
+          while (q.length > 0) {
+            const currId = q.shift();
+            for (const ch of getChildrenOf(currId)) {
+              if (!descendantIds.has(ch.id)) {
+                descendantIds.add(ch.id);
+                relatedIds.add(ch.id);
+                q.push(ch.id);
+                for (const csid of (ch.spouseIds || [])) {
+                  relatedIds.add(csid);
+                }
+              }
             }
           }
         }
-        linksSvg.innerHTML = svgHtml;
+
+        // Render SVG Links (dimmed first, active on top so glowing lines are never buried)
+        let dimSvg = '';
+        let activeSvg = '';
+
+        for (const link of links) {
+          if (link.type === 'spouse') {
+            const isSelSpouse = sel && (
+              link.aId === sel.id ||
+              link.bId === sel.id ||
+              (relatedIds.has(link.aId) && relatedIds.has(link.bId))
+            );
+            const cls = sel ? (isSelSpouse ? 'link-active' : 'link-dim') : '';
+            const strokeCol = link.divorced ? '#94A3B8' : (isSelSpouse ? '#EC4899' : '#F472B6');
+            const strokeW = isSelSpouse ? '3.2' : '2.4';
+            const badgeIcon = link.divorced ? '💔' : '♥';
+            const badgeBg = link.divorced ? '#F1F5F9' : '#FFF1F6';
+            const badgeFont = link.divorced ? '10' : '10';
+            let part = '';
+
+            if (link.adjacent) {
+              const mx = (link.x1 + link.x2) / 2;
+              const my = link.y1;
+              part = `
+                <g class="${cls}">
+                  <line x1="${link.x1}" y1="${my}" x2="${link.x2}" y2="${my}" stroke="${strokeCol}" stroke-width="${strokeW}" stroke-dasharray="5 4" stroke-linecap="round" />
+                  <circle cx="${mx}" cy="${my}" r="10" fill="${badgeBg}" stroke="${strokeCol}" stroke-width="1.5" />
+                  <text x="${mx}" y="${my + 3.5}" text-anchor="middle" font-size="${badgeFont}" fill="#EC4899">${badgeIcon}</text>
+                </g>
+              `;
+            } else {
+              const mx = (link.x1 + link.x2) / 2;
+              const cy = link.y1 - 42;
+              part = `
+                <g class="${cls}">
+                  <path d="M ${link.x1} ${link.y1} Q ${mx} ${cy} ${link.x2} ${link.y2}" fill="none" stroke="${strokeCol}" stroke-width="${strokeW}" stroke-dasharray="5 4" />
+                  <circle cx="${mx}" cy="${(link.y1 + cy) / 2}" r="9" fill="${badgeBg}" stroke="${strokeCol}" stroke-width="1.5" />
+                  <text x="${mx}" y="${(link.y1 + cy) / 2 + 3.5}" text-anchor="middle" font-size="${badgeFont}" fill="#EC4899">${badgeIcon}</text>
+                </g>
+              `;
+            }
+            if (isSelSpouse) activeSvg += part;
+            else dimSvg += part;
+          } else if (link.type === 'family') {
+            const isBranchParent = sel && (
+              link.parentIds.includes(sel.id) ||
+              link.parentIds.some(pid => descendantIds.has(pid))
+            );
+
+            if (!isBranchParent) {
+              const baseCls = sel ? 'link-dim' : '';
+              let basePart = `<g class="${baseCls}">`;
+              basePart += `<path d="M ${link.originX} ${link.originY} L ${link.originX} ${link.busY}" fill="none" stroke="#CBD5E1" stroke-width="2.5" stroke-linecap="round" />`;
+              const xs = [link.originX, ...link.children.map(c => c.x)];
+              const minBusX = Math.min(...xs);
+              const maxBusX = Math.max(...xs);
+              if (maxBusX > minBusX) {
+                basePart += `<path d="M ${minBusX} ${link.busY} L ${maxBusX} ${link.busY}" fill="none" stroke="#CBD5E1" stroke-width="2.5" stroke-linecap="round" />`;
+              }
+              for (const ch of link.children) {
+                basePart += `<path d="M ${ch.x} ${link.busY} L ${ch.x} ${ch.y}" fill="none" stroke="#CBD5E1" stroke-width="2.5" stroke-linecap="round" />`;
+                basePart += `<circle cx="${ch.x}" cy="${ch.y}" r="3.5" fill="#94A3B8" />`;
+              }
+              basePart += `</g>`;
+              dimSvg += basePart;
+            } else {
+              let actPart = `<g class="link-active">`;
+              actPart += `<path d="M ${link.originX} ${link.originY} L ${link.originX} ${link.busY}" fill="none" stroke="#EC4899" stroke-width="3.2" stroke-linecap="round" />`;
+              const xs = [link.originX, ...link.children.map(c => c.x)];
+              const minBusX = Math.min(...xs);
+              const maxBusX = Math.max(...xs);
+              if (maxBusX > minBusX) {
+                actPart += `<path d="M ${minBusX} ${link.busY} L ${maxBusX} ${link.busY}" fill="none" stroke="#EC4899" stroke-width="3.2" stroke-linecap="round" />`;
+              }
+              for (const ch of link.children) {
+                actPart += `<path d="M ${ch.x} ${link.busY} L ${ch.x} ${ch.y}" fill="none" stroke="#EC4899" stroke-width="3.2" stroke-linecap="round" />`;
+                actPart += `<circle cx="${ch.x}" cy="${ch.y}" r="4.5" fill="#EC4899" />`;
+              }
+              actPart += `</g>`;
+              activeSvg += actPart;
+            }
+          }
+        }
+        linksSvg.innerHTML = dimSvg + activeSvg;
 
         // Render Person Cards
         nodesContainer.innerHTML = '';
@@ -1124,7 +1355,16 @@
           const isRoot = id === state.rootId;
 
           const card = document.createElement('div');
-          card.className = 'person-card absolute rounded-3xl p-3 cursor-pointer flex flex-col items-center text-center select-none';
+          const dead = isPersonDead(p);
+          const divorced = isPersonDivorced(p);
+          let extraCls = '';
+          if (dead || divorced) extraCls += ' card-blurred';
+          if (sel) {
+            if (id === sel.id) extraCls += ' card-selected';
+            else if (relatedIds.has(id)) extraCls += ' card-related';
+            else extraCls += ' card-dim';
+          }
+          card.className = 'person-card absolute rounded-3xl p-3 cursor-pointer flex flex-col items-center text-center select-none' + extraCls;
           card.style.left = pos.x + 'px';
           card.style.top = pos.y + 'px';
           card.style.width = CARD_W + 'px';
@@ -1139,18 +1379,71 @@
 
           const dobStr = p.dob ? formatDob(p.dob) : '';
           const metaParts = [dobStr, p.pob].filter(Boolean);
-          const metaText = metaParts.join(' · ') || (isRoot ? 'You (Root)' : 'Family Member');
+          const metaText = dead
+            ? (p.dod ? `🕊️ ${formatDob(p.dod)}` : '🕊️ Deceased')
+            : (metaParts.join(' · ') || (isRoot ? 'You (Root)' : 'Family Member'));
+
+          let topBadge = '';
+          if (isRoot) topBadge = `<span class="absolute -top-2.5 right-3 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-400 text-white shadow-sm">Me ✨</span>`;
+          else if (dead) topBadge = `<span class="absolute -top-2.5 right-3 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-500 text-white shadow-sm">🕊️</span>`;
+          else if (divorced) topBadge = `<span class="absolute -top-2.5 right-3 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-400 text-white shadow-sm">💔</span>`;
 
           card.innerHTML = `
-            ${isRoot ? `<span class="absolute -top-2.5 right-3 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-400 text-white shadow-sm">Me ✨</span>` : ''}
-            <div class="mb-1.5 shrink-0">${avatarHtml}</div>
+            ${topBadge}
+            <div class="card-avatar-wrap mb-1.5 shrink-0">${avatarHtml}</div>
             <div class="font-display font-semibold text-sm text-[#3D314A] leading-tight line-clamp-1 w-full px-1">${escapeHtml(p.name)}</div>
             <div class="text-[11px] text-[#7C6F89] leading-tight line-clamp-2 mt-0.5 w-full px-1">${escapeHtml(metaText)}</div>
           `;
 
+          let pressTimer = null;
+          let pressStartX = 0;
+          let pressStartY = 0;
+          let suppressNextClick = false;
+          let pressMoved = false;
+
+          card.addEventListener('pointerdown', (e) => {
+            e.stopPropagation();
+            suppressNextClick = false;
+            pressMoved = false;
+            pressStartX = e.clientX;
+            pressStartY = e.clientY;
+            clearTimeout(pressTimer);
+            pressTimer = setTimeout(() => {
+              if (!pressMoved) {
+                suppressNextClick = true;
+                if (navigator.vibrate) navigator.vibrate(15);
+                selectedPersonId = (selectedPersonId === id) ? null : id;
+                renderTree();
+              }
+            }, 500);
+          });
+
+          card.addEventListener('pointermove', (e) => {
+            if (Math.abs(e.clientX - pressStartX) > 10 || Math.abs(e.clientY - pressStartY) > 10) {
+              pressMoved = true;
+              clearTimeout(pressTimer);
+            }
+          });
+
+          card.addEventListener('pointerup', () => {
+            clearTimeout(pressTimer);
+          });
+
+          card.addEventListener('pointercancel', () => {
+            clearTimeout(pressTimer);
+          });
+
           card.addEventListener('click', (e) => {
             e.stopPropagation();
+            if (suppressNextClick) {
+              suppressNextClick = false;
+              return;
+            }
             openDetailModal(id);
+          });
+
+          card.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
           });
 
           nodesContainer.appendChild(card);
@@ -1221,6 +1514,7 @@
       let activePointers = new Map();
       let lastPinchDist = null;
       let isDragging = false;
+      let pointerMoved = false;
       let dragStart = { x: 0, y: 0 };
 
       viewport.addEventListener('pointerdown', (e) => {
@@ -1229,6 +1523,7 @@
         activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (activePointers.size === 1) {
           isDragging = true;
+          pointerMoved = false;
           dragStart = { x: e.clientX - view.x, y: e.clientY - view.y };
         } else if (activePointers.size === 2) {
           isDragging = false;
@@ -1242,6 +1537,7 @@
         activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
         if (activePointers.size === 1 && isDragging) {
+          if (Math.abs((e.clientX - dragStart.x) - view.x) > 4 || Math.abs((e.clientY - dragStart.y) - view.y) > 4) pointerMoved = true;
           view.x = e.clientX - dragStart.x;
           view.y = e.clientY - dragStart.y;
           applyTransform();
@@ -1259,6 +1555,12 @@
       });
 
       function endPointer(e) {
+        if (activePointers.size === 1 && isDragging && !pointerMoved && !e.target.closest('.person-card') && !e.target.closest('button')) {
+          if (selectedPersonId !== null) {
+            selectedPersonId = null;
+            renderTree();
+          }
+        }
         activePointers.delete(e.pointerId);
         if (activePointers.size < 2) lastPinchDist = null;
         if (activePointers.size === 0) isDragging = false;
@@ -1436,6 +1738,40 @@
         updateSourceModeUI();
       });
 
+      const spouseDivorcedWrap = document.getElementById('spouse-divorced-wrap');
+      const relSpouseDivorced = document.getElementById('rel-spouse-divorced');
+      const btnStatusAlive = document.getElementById('btn-status-alive');
+      const btnStatusDead = document.getElementById('btn-status-dead');
+      const deathDetailsWrap = document.getElementById('death-details-wrap');
+      const memberDodInput = document.getElementById('member-dod');
+      const memberPodInput = document.getElementById('member-pod');
+      const memberCodInput = document.getElementById('member-cod');
+      const editSpousesWrap = document.getElementById('edit-spouses-wrap');
+      const editSpousesList = document.getElementById('edit-spouses-list');
+      let memberStatus = 'alive';
+
+      function updateStatusUI() {
+        const isDead = memberStatus === 'dead';
+        if (isDead) {
+          btnStatusAlive.className = 'py-2 px-3 rounded-xl border border-pink-200 bg-white/60 text-[#7C6F89] text-xs font-bold transition flex items-center justify-center gap-1.5';
+          btnStatusDead.className = 'py-2 px-3 rounded-xl border-2 border-slate-400 bg-slate-100 text-slate-700 text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm';
+          deathDetailsWrap.classList.remove('hidden');
+        } else {
+          btnStatusAlive.className = 'py-2 px-3 rounded-xl border-2 border-emerald-400 bg-emerald-50 text-emerald-700 text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm';
+          btnStatusDead.className = 'py-2 px-3 rounded-xl border border-pink-200 bg-white/60 text-[#7C6F89] text-xs font-bold transition flex items-center justify-center gap-1.5';
+          deathDetailsWrap.classList.add('hidden');
+        }
+      }
+
+      btnStatusAlive.addEventListener('click', () => {
+        memberStatus = 'alive';
+        updateStatusUI();
+      });
+      btnStatusDead.addEventListener('click', () => {
+        memberStatus = 'dead';
+        updateStatusUI();
+      });
+
       function updateRelTypeButtons() {
         const anchor = state.people[relAnchorSelect.value];
         const fatherTaken = hasFather(anchor);
@@ -1519,6 +1855,7 @@
           secondParentWrap.classList.add('hidden');
           relSecondParentSelect.required = false;
         }
+        spouseDivorcedWrap.classList.toggle('hidden', !(modalMode === 'add' && selectedRelType === 'spouse'));
       }
 
       function updatePhotoPreviewUI(dataUrl) {
@@ -1552,6 +1889,13 @@
         memberNameInput.value = '';
         memberDobInput.value = '';
         memberPobInput.value = '';
+        memberDodInput.value = '';
+        memberPodInput.value = '';
+        memberCodInput.value = '';
+        memberStatus = 'alive';
+        relSpouseDivorced.checked = false;
+        editSpousesWrap.classList.add('hidden');
+        updateStatusUI();
         memberPhotoInput.value = '';
         pendingPhotoData = null;
         updatePhotoPreviewUI(null);
@@ -1578,6 +1922,33 @@
         memberNameInput.value = p.name;
         memberDobInput.value = p.dob || '';
         memberPobInput.value = p.pob || '';
+        memberDodInput.value = p.dod || '';
+        memberPodInput.value = p.pod || '';
+        memberCodInput.value = p.cod || '';
+        memberStatus = p.status === 'dead' ? 'dead' : 'alive';
+        updateStatusUI();
+
+        if (p.spouseIds && p.spouseIds.length > 0) {
+          editSpousesWrap.classList.remove('hidden');
+          editSpousesList.innerHTML = '';
+          for (const sid of p.spouseIds) {
+            const sp = state.people[sid];
+            if (!sp) continue;
+            const row = document.createElement('div');
+            row.className = 'flex items-center justify-between bg-white px-3 py-2 rounded-xl border border-pink-100';
+            const checked = isDivorcedPair(p.id, sid) ? 'checked' : '';
+            row.innerHTML = `
+              <span class="text-xs font-bold text-[#3D314A] truncate pr-2">💔 Divorced from ${escapeHtml(sp.name)}</span>
+              <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                <input type="checkbox" data-spouse-id="${sid}" class="edit-divorced-toggle sr-only peer" ${checked} />
+                <div class="w-9 h-5 bg-gray-200 rounded-full peer peer-checked:bg-rose-400 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+              </label>
+            `;
+            editSpousesList.appendChild(row);
+          }
+        } else {
+          editSpousesWrap.classList.add('hidden');
+        }
         memberPhotoInput.value = '';
         pendingPhotoData = p.photo || null;
         updatePhotoPreviewUI(pendingPhotoData);
@@ -1630,7 +2001,7 @@
           if (!anchor || !target) return;
 
           if (selectedRelType === 'spouse') {
-            addSpouseRelation(anchorId, targetId);
+            addSpouseRelation(anchorId, targetId, relSpouseDivorced.checked);
           } else if (selectedRelType === 'son' || selectedRelType === 'daughter') {
             const secondId = relSecondParentSelect.value;
             const secondParent = state.people[secondId];
@@ -1695,8 +2066,15 @@
             p.name = name;
             p.dob = memberDobInput.value || '';
             p.pob = memberPobInput.value.trim() || '';
+            p.status = memberStatus;
+            p.dod = memberStatus === 'dead' ? (memberDodInput.value || '') : '';
+            p.pod = memberStatus === 'dead' ? (memberPodInput.value.trim() || '') : '';
+            p.cod = memberStatus === 'dead' ? (memberCodInput.value.trim() || '') : '';
             p.photo = pendingPhotoData;
             p.color = selectedColor;
+            document.querySelectorAll('.edit-divorced-toggle').forEach(chk => {
+              setDivorcedPair(p.id, chk.dataset.spouseId, chk.checked);
+            });
             syncChildrenColors(p.id);
             saveState();
             renderTree();
@@ -1717,6 +2095,10 @@
           name,
           dob: memberDobInput.value || '',
           pob: memberPobInput.value.trim() || '',
+          status: memberStatus,
+          dod: memberStatus === 'dead' ? (memberDodInput.value || '') : '',
+          pod: memberStatus === 'dead' ? (memberPodInput.value.trim() || '') : '',
+          cod: memberStatus === 'dead' ? (memberCodInput.value.trim() || '') : '',
           photo: pendingPhotoData,
           color: selectedColor,
           spouseIds: [],
@@ -1728,7 +2110,7 @@
         state.people[newId] = newPerson;
 
         if (selectedRelType === 'spouse') {
-          addSpouseRelation(anchorId, newId);
+          addSpouseRelation(anchorId, newId, relSpouseDivorced.checked);
         } else if (selectedRelType === 'son' || selectedRelType === 'daughter') {
           const secondId = relSecondParentSelect.value;
           const secondParent = state.people[secondId];
@@ -1814,7 +2196,14 @@
         const parts = [];
         if (p.dob) parts.push('Born ' + formatDob(p.dob));
         if (p.pob) parts.push('in ' + p.pob);
-        detailMeta.textContent = parts.join(' ') || 'No birth details added yet';
+        if (p.status === 'dead') {
+          let dStr = '🕊️ Died';
+          if (p.dod) dStr += ' ' + formatDob(p.dod);
+          if (p.pod) dStr += ' in ' + p.pod;
+          if (p.cod) dStr += ` (${p.cod})`;
+          parts.push((parts.length ? ' · ' : '') + dStr);
+        }
+        detailMeta.textContent = parts.join(' ') || 'No details added yet';
 
         const sBtn = document.getElementById('quick-add-son');
         const dBtn = document.getElementById('quick-add-daughter');
@@ -2005,18 +2394,18 @@
               ctx.restore();
 
               // Heart badge
-              ctx.fillStyle = '#FFF1F6';
-              ctx.strokeStyle = '#FBCFE8';
+              ctx.fillStyle = link.divorced ? '#F1F5F9' : '#FFF1F6';
+              ctx.strokeStyle = link.divorced ? '#94A3B8' : '#FBCFE8';
               ctx.lineWidth = 1.5;
               ctx.beginPath();
               ctx.arc(hx, hy, 10, 0, Math.PI * 2);
               ctx.fill();
               ctx.stroke();
-              ctx.fillStyle = '#EC4899';
+              ctx.fillStyle = link.divorced ? '#64748B' : '#EC4899';
               ctx.font = '11px sans-serif';
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
-              ctx.fillText('♥', hx, hy + 0.5);
+              ctx.fillText(link.divorced ? '💔' : '♥', hx, hy + 0.5);
             } else if (link.type === 'family') {
               ctx.strokeStyle = '#CBD5E1';
               ctx.lineWidth = 2.5;
@@ -2050,6 +2439,13 @@
             const p = state.people[id];
             if (!p) continue;
             const theme = getPastel(p.color);
+
+            const isBlurredCard = isPersonDead(p) || isPersonDivorced(p);
+            ctx.save();
+            if (isBlurredCard) {
+              ctx.globalAlpha = 0.72;
+              ctx.filter = 'blur(1.3px)';
+            }
 
             // Soft shadow
             ctx.save();
@@ -2113,6 +2509,8 @@
             ctx.fillStyle = '#7C6F89';
             ctx.font = '600 11px Nunito, sans-serif';
             ctx.fillText(truncateCanvasText(ctx, metaText, CARD_W - 20), cx, pos.y + 102);
+
+            ctx.restore();
           }
 
           ctx.restore();
