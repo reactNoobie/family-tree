@@ -789,6 +789,32 @@
         return res;
       }
 
+      function getSubtreeSet(rootId) {
+        const res = new Set();
+        const root = state.people[rootId];
+        if (!root) return res;
+        res.add(root.id);
+        for (const sid of (root.spouseIds || [])) {
+          if (state.people[sid]) res.add(sid);
+        }
+        const q = [root.id];
+        const visitedDesc = new Set([root.id]);
+        while (q.length > 0) {
+          const cid = q.shift();
+          for (const ch of getChildrenOf(cid)) {
+            res.add(ch.id);
+            for (const csid of (ch.spouseIds || [])) {
+              if (state.people[csid]) res.add(csid);
+            }
+            if (!visitedDesc.has(ch.id)) {
+              visitedDesc.add(ch.id);
+              q.push(ch.id);
+            }
+          }
+        }
+        return res;
+      }
+
       function getEligibleExistingCandidates(anchorId, relType) {
         const anchor = state.people[anchorId];
         if (!anchor) return [];
@@ -897,17 +923,21 @@
       // --- Tree Layout Engine ---
       // Computes generational levels via BFS, groups spouses into horizontal clusters,
       // and balances parent/child X coordinates with zero overlap.
-      function computeLayout() {
-        const peopleList = Object.values(state.people);
+      function computeLayout(subsetIds = null, customRootId = null) {
+        const inSubset = (pid) => !subsetIds || subsetIds.has(pid);
+        const peopleList = Object.values(state.people).filter(p => inSubset(p.id));
+        const activeRoot = customRootId || state.rootId;
+
         if (peopleList.length === 0) {
-          layoutCache = { positions: {}, bounds: { minX: 0, minY: 0, maxX: 0, maxY: 0, width: 0, height: 0 }, links: [] };
-          return;
+          const empty = { positions: {}, bounds: { minX: 0, minY: 0, maxX: 0, maxY: 0, width: 0, height: 0 }, links: [] };
+          if (!subsetIds) layoutCache = empty;
+          return empty;
         }
 
-        // 1. Assign generations using BFS from rootId
+        // 1. Assign generations using BFS from activeRoot
         const gen = {};
-        const queue = [state.rootId];
-        gen[state.rootId] = 0;
+        const queue = [activeRoot];
+        gen[activeRoot] = 0;
 
         while (queue.length > 0) {
           const currId = queue.shift();
@@ -917,21 +947,21 @@
 
           // Spouses -> same generation
           for (const sid of (curr.spouseIds || [])) {
-            if (state.people[sid] && gen[sid] === undefined) {
+            if (inSubset(sid) && state.people[sid] && gen[sid] === undefined) {
               gen[sid] = g;
               queue.push(sid);
             }
           }
           // Parents -> g - 1
-          for (const pid of (curr.parentIds || [])) {
-            if (state.people[pid] && gen[pid] === undefined) {
+          for (const pid of getParentsOf(curr)) {
+            if (inSubset(pid) && state.people[pid] && gen[pid] === undefined) {
               gen[pid] = g - 1;
               queue.push(pid);
             }
           }
           // Children -> g + 1
           for (const child of getChildrenOf(currId)) {
-            if (gen[child.id] === undefined) {
+            if (inSubset(child.id) && gen[child.id] === undefined) {
               gen[child.id] = g + 1;
               queue.push(child.id);
             }
@@ -948,7 +978,7 @@
         for (let pass = 0; pass < peopleList.length + 2; pass++) {
           let changed = false;
           for (const p of peopleList) {
-            const parents = getParentsOf(p);
+            const parents = getParentsOf(p).filter(inSubset);
             if (parents.length > 0) {
               const targetParentG = Math.max(...parents.map(pid => gen[pid]));
               for (const pid of parents) {
@@ -963,7 +993,7 @@
               }
             }
             for (const sid of (p.spouseIds || [])) {
-              if (state.people[sid] && gen[sid] !== gen[p.id]) {
+              if (inSubset(sid) && state.people[sid] && gen[sid] !== gen[p.id]) {
                 const maxG = Math.max(gen[sid], gen[p.id]);
                 gen[sid] = maxG;
                 gen[p.id] = maxG;
@@ -1119,6 +1149,7 @@
           const p1 = nodePos[p.id];
           if (!p1) continue;
           for (const sid of (p.spouseIds || [])) {
+            if (!inSubset(sid)) continue;
             const pairKey = [p.id, sid].sort().join('|');
             if (seenSpousePairs.has(pairKey)) continue;
             seenSpousePairs.add(pairKey);
@@ -1146,7 +1177,7 @@
         // Group children by their exact parent set so sibling lines share a neat bus bar
         const familyGroups = {};
         for (const p of peopleList) {
-          const validParents = getParentsOf(p).filter(pid => nodePos[pid]).sort();
+          const validParents = getParentsOf(p).filter(pid => inSubset(pid) && nodePos[pid]).sort();
           if (validParents.length === 0) continue;
           const key = validParents.join('|');
           if (!familyGroups[key]) familyGroups[key] = { parentIds: validParents, childIds: [] };
@@ -1220,11 +1251,13 @@
           }
         }
 
-        layoutCache = {
+        const result = {
           positions: nodePos,
           bounds: { minX: 0, minY: 0, maxX, maxY, width: maxX, height: maxY },
           links
         };
+        if (!subsetIds) layoutCache = result;
+        return result;
       }
 
       // --- Rendering ---
@@ -2328,13 +2361,17 @@
       }
 
       btnExport.addEventListener('click', async () => {
+        if (!selectedPersonId || !state.people[selectedPersonId]) {
+          showToast('Long-press a person first to select the root for export.');
+          return;
+        }
         showToast('Rendering family tree image...');
         try {
           if (document.fonts && document.fonts.ready) {
             await document.fonts.ready;
           }
-          computeLayout();
-          const { positions, bounds, links } = layoutCache;
+          const exportSubset = getSubtreeSet(selectedPersonId);
+          const { positions, bounds, links } = computeLayout(exportSubset, selectedPersonId);
           const dpr = 2;
           const headerH = 64;
           const w = Math.max(480, bounds.width);
@@ -2359,7 +2396,7 @@
           }
 
           // Cute title banner
-          const rootName = state.people[state.rootId]?.name || 'My';
+          const rootName = state.people[selectedPersonId]?.name || 'My';
           ctx.fillStyle = '#3D314A';
           ctx.font = '600 22px Fredoka, sans-serif';
           ctx.textAlign = 'center';
@@ -2505,7 +2542,7 @@
 
             // Meta
             const dobStr = p.dob ? formatDob(p.dob) : '';
-            const metaText = [dobStr, p.pob].filter(Boolean).join(' · ') || (id === state.rootId ? 'Me' : 'Family');
+            const metaText = isPersonDead(p) ? (p.dod ? `🕊️ ${formatDob(p.dod)}` : '🕊️ Deceased') : ([dobStr, p.pob].filter(Boolean).join(' · ') || (id === selectedPersonId ? 'Root' : 'Family'));
             ctx.fillStyle = '#7C6F89';
             ctx.font = '600 11px Nunito, sans-serif';
             ctx.fillText(truncateCanvasText(ctx, metaText, CARD_W - 20), cx, pos.y + 102);
