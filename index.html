@@ -1,0 +1,2151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BlossomTree — Cute Interactive Family Tree</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-cream: #FFFBF7;
+      --dot-color: #EADFD7;
+      --text-main: #3D314A;
+      --text-muted: #7C6F89;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background-color: var(--bg-cream);
+      color: var(--text-main);
+      font-family: 'Nunito', sans-serif;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    .dot-canvas {
+      background-color: var(--bg-cream);
+      background-image: radial-gradient(var(--dot-color) 1.5px, transparent 1.5px);
+      background-size: 24px 24px;
+    }
+
+    .tree-viewport {
+      touch-action: none;
+      cursor: grab;
+      user-select: none;
+    }
+
+    .tree-viewport:active {
+      cursor: grabbing;
+    }
+
+    .person-card {
+      transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s ease;
+    }
+
+    .person-card:hover {
+      transform: translateY(-3px) scale(1.02);
+      box-shadow: 0 12px 28px -6px rgba(139, 92, 146, 0.18);
+    }
+
+    .cute-shadow {
+      box-shadow: 0 8px 24px -4px rgba(139, 92, 146, 0.12), 0 2px 6px -1px rgba(139, 92, 146, 0.06);
+    }
+
+    .modal-backdrop {
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.92) translateY(8px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .animate-pop {
+      animation: popIn 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* Custom subtle scrollbar for modals */
+    .cute-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .cute-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .cute-scroll::-webkit-scrollbar-thumb {
+      background: #E5D4E7;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-full w-full">
+
+  <!-- Top Header -->
+  <header class="z-30 flex items-center justify-between px-3 sm:px-6 py-2.5 bg-white/90 backdrop-blur-md border-b border-pink-100 shadow-sm shrink-0">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-br from-pink-200 via-rose-100 to-amber-100 flex items-center justify-center shadow-sm border border-pink-200/70 shrink-0">
+        <svg class="w-5 h-5 sm:w-6 sm:h-6 text-rose-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22v-7"/>
+          <path d="M9 22h6"/>
+          <path d="M12 15c-3.5 0-6-2.5-6-5.5 0-2 1.2-3.8 3-4.7C9.6 3.1 10.7 2 12 2s2.4 1.1 3 2.8c1.8.9 3 2.7 3 4.7 0 3-2.5 5.5-6 5.5z"/>
+          <path d="M9 10.5c1 .8 2 .8 3 0"/>
+        </svg>
+      </div>
+      <div class="min-w-0">
+        <h1 class="font-display text-lg sm:text-xl font-semibold text-[#3D314A] leading-tight truncate">BlossomTree</h1>
+        <p class="text-[11px] sm:text-xs text-[#7C6F89] truncate hidden sm:block">Interactive Family Tree Maker</p>
+      </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div id="header-actions" class="flex items-center gap-1.5 sm:gap-2.5">
+      <button id="btn-add-member" type="button" class="hidden inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-full bg-gradient-to-r from-pink-400 to-rose-400 hover:from-pink-500 hover:to-rose-500 text-white font-semibold text-xs sm:text-sm shadow-sm hover:shadow transition active:scale-95">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        <span>Add Member</span>
+      </button>
+
+      <button id="btn-export" type="button" class="hidden inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-full bg-sky-100 hover:bg-sky-200 text-sky-800 border border-sky-200 font-semibold text-xs sm:text-sm transition active:scale-95" title="Download Family Tree as PNG">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span class="hidden sm:inline">Export PNG</span>
+        <span class="sm:hidden">Export</span>
+      </button>
+
+      <button id="btn-reset" type="button" class="hidden inline-flex items-center justify-center w-9 h-9 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 transition active:scale-95" title="Start Over / Reset Tree">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="relative flex-1 w-full h-full overflow-hidden dot-canvas">
+
+    <!-- Empty State / Onboarding Card -->
+    <section id="onboarding-view" class="absolute inset-0 z-20 flex items-center justify-center p-4 overflow-y-auto cute-scroll">
+      <div class="w-full max-w-md bg-white/95 rounded-3xl p-6 sm:p-8 cute-shadow border-2 border-pink-100 animate-pop my-auto">
+        <div class="text-center mb-5">
+          <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-pink-100 to-amber-100 border border-pink-200 mb-3">
+            <span class="text-2xl" aria-hidden="true">🌸</span>
+          </div>
+          <h2 class="font-display text-2xl font-semibold text-[#3D314A]">Start Your Family Tree</h2>
+          <p class="text-sm text-[#7C6F89] mt-1">Begin by adding yourself as the root of your tree, then grow upward and outward!</p>
+        </div>
+
+        <form id="onboarding-form" class="space-y-4">
+          <!-- Photo Upload -->
+          <div class="flex flex-col items-center">
+            <label for="init-photo" class="cursor-pointer group relative">
+              <div id="init-photo-preview" class="w-20 h-20 rounded-full bg-gradient-to-br from-pink-100 via-purple-50 to-sky-100 border-2 border-dashed border-pink-300 flex flex-col items-center justify-center overflow-hidden group-hover:border-rose-400 transition">
+                <svg class="w-6 h-6 text-pink-400 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                <span class="text-[10px] font-bold text-pink-500">Photo</span>
+              </div>
+              <input id="init-photo" type="file" accept="image/*" class="hidden" />
+            </label>
+            <span class="text-[11px] text-[#7C6F89] mt-1">Optional photo</span>
+          </div>
+
+          <div>
+            <label for="init-name" class="block text-xs font-bold uppercase tracking-wide text-[#7C6F89] mb-1">Your Full Name <span class="text-rose-500">*</span></label>
+            <input id="init-name" type="text" required class="w-full px-4 py-2.5 rounded-2xl bg-pink-50/40 border border-pink-200 focus:border-rose-400 focus:bg-white focus:outline-none text-sm font-medium transition" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="init-dob" class="block text-xs font-bold uppercase tracking-wide text-[#7C6F89] mb-1">Date of Birth</label>
+              <input id="init-dob" type="date" class="w-full px-3.5 py-2.5 rounded-2xl bg-pink-50/40 border border-pink-200 focus:border-rose-400 focus:bg-white focus:outline-none text-sm transition" />
+            </div>
+            <div>
+              <label for="init-pob" class="block text-xs font-bold uppercase tracking-wide text-[#7C6F89] mb-1">Place of Birth</label>
+              <input id="init-pob" type="text" class="w-full px-3.5 py-2.5 rounded-2xl bg-pink-50/40 border border-pink-200 focus:border-rose-400 focus:bg-white focus:outline-none text-sm transition" />
+            </div>
+          </div>
+
+          <button type="submit" class="w-full py-3 rounded-2xl bg-gradient-to-r from-pink-400 to-rose-400 hover:from-pink-500 hover:to-rose-500 text-white font-display font-semibold text-base shadow-md hover:shadow-lg transition active:scale-[0.98]">
+            Plant My Tree 🌱
+          </button>
+        </form>
+
+      </div>
+    </section>
+
+    <!-- Interactive Pan & Zoom Tree Canvas -->
+    <div id="tree-viewport" class="tree-viewport hidden relative w-full h-full overflow-hidden">
+      <div id="tree-stage" class="absolute top-0 left-0 origin-top-left will-change-transform">
+        <svg id="tree-links" class="absolute top-0 left-0 pointer-events-none overflow-visible"></svg>
+        <div id="tree-nodes" class="relative"></div>
+      </div>
+
+      <!-- Bottom-right Zoom Controls -->
+      <div class="absolute bottom-4 right-4 z-10 flex items-center gap-1.5 bg-white/90 backdrop-blur-sm p-1.5 rounded-full border border-pink-100 shadow-md">
+        <button id="btn-zoom-out" type="button" class="w-9 h-9 rounded-full hover:bg-pink-50 flex items-center justify-center text-[#3D314A] font-bold transition" title="Zoom Out" aria-label="Zoom Out">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+        <span id="zoom-label" class="text-xs font-bold text-[#7C6F89] w-11 text-center select-none">100%</span>
+        <button id="btn-zoom-in" type="button" class="w-9 h-9 rounded-full hover:bg-pink-50 flex items-center justify-center text-[#3D314A] font-bold transition" title="Zoom In" aria-label="Zoom In">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+        <div class="w-px h-5 bg-pink-100 mx-0.5"></div>
+        <button id="btn-zoom-fit" type="button" class="px-3 h-9 rounded-full hover:bg-pink-50 text-xs font-bold text-rose-500 transition" title="Fit Tree to Screen">Fit</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Add / Edit Member Modal -->
+  <div id="member-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#3D314A]/30 modal-backdrop">
+    <div class="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 cute-shadow border border-pink-100 max-h-[90vh] overflow-y-auto cute-scroll animate-pop">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="modal-title" class="font-display text-xl font-semibold text-[#3D314A]">Add Family Member</h3>
+        <button id="btn-close-modal" type="button" class="w-8 h-8 rounded-full bg-pink-50 hover:bg-pink-100 flex items-center justify-center text-[#7C6F89] transition" aria-label="Close modal">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <form id="member-form" class="space-y-3.5">
+        <!-- Relation Controls (hidden when editing existing person) -->
+        <div id="relation-section" class="space-y-3 p-3.5 rounded-2xl bg-gradient-to-br from-pink-50/70 to-amber-50/50 border border-pink-100">
+          <div>
+            <label for="rel-anchor" class="block text-xs font-bold uppercase tracking-wide text-[#7C6F89] mb-1">Connect To</label>
+            <select id="rel-anchor" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-pink-200 focus:border-rose-400 focus:outline-none text-sm font-semibold text-[#3D314A]"></select>
+          </div>
+
+          <div>
+            <span class="block text-xs font-bold uppercase tracking-wide text-[#7C6F89] mb-1.5">Relationship</span>
+            <div class="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+              <button type="button" data-rel="spouse" class="rel-type-btn py-2 px-1.5 rounded-xl border text-xs font-bold transition flex flex-col items-center gap-0.5">
+                <span>💍</span><span>Spouse</span>
+              </button>
+              <button type="button" data-rel="son" class="rel-type-btn py-2 px-1.5 rounded-xl border text-xs font-bold transition flex flex-col items-center gap-0.5">
+                <span>👦</span><span>Son</span>
+              </button>
+              <button type="button" data-rel="daughter" class="rel-type-btn py-2 px-1.5 rounded-xl border text-xs font-bold transition flex flex-col items-center gap-0.5">
+                <span>👧</span><span>Daughter</span>
+              </button>
+              <button type="button" data-rel="father" class="rel-type-btn py-2 px-1.5 rounded-xl border text-xs font-bold transition flex flex-col items-center gap-0.5">
+                <span>👨</span><span>Father</span>
+              </button>
+              <button type="button" data-rel="mother" class="rel-type-btn py-2 px-1.5 rounded-xl border text-xs font-bold transition flex flex-col items-center gap-0.5 col-span-3 sm:col-span-1">
+                <span>👩</span><span>Mother</span>
+              </button>
+            </div>
+            <p id="parent-limit-note" class="hidden text-[11px] font-semibold text-rose-500 mt-1.5"></p>
+          </div>
+
+          <!-- Second Parent (Spouse) selector when adding a Son or Daughter -->
+          <div id="second-parent-wrap" class="hidden">
+            <label for="rel-second-parent" class="block text-xs font-bold uppercase tracking-wide text-[#7C6F89] mb-1">Other Parent (Spouse) <span class="text-rose-500">*</span></label>
+            <select id="rel-second-parent" class="w-full px-3.5 py-2 rounded-xl bg-white border border-pink-200 focus:border-rose-400 focus:outline-none text-sm font-medium text-[#3D314A]"></select>
+          </div>
+
+          <!-- New vs Existing Person Toggle -->
+          <div id="source-mode-wrap" class="hidden pt-1">
+            <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white/80 border border-pink-100">
+              <button type="button" id="btn-source-new" class="py-1.5 rounded-lg text-xs font-bold transition">✨ New Person</button>
+              <button type="button" id="btn-source-existing" class="py-1.5 rounded-lg text-xs font-bold transition">🔗 Existing Person</button>
+            </div>
+          </div>
+
+          <!-- Existing Person Picker -->
+          <div id="existing-person-wrap" class="hidden">
+            <label for="existing-person-select" class="block text-xs font-bold uppercase tracking-wide text-[#7C6F89] mb-1">Select From Tree</label>
+            <select id="existing-person-select" class="w-full px-3.5 py-2 rounded-xl bg-white border border-pink-200 focus:border-rose-400 focus:outline-none text-sm font-medium text-[#3D314A]"></select>
+          </div>
+        </div>
+
+        <div id="new-person-fields" class="space-y-3.5">
+
+        <!-- Photo Upload -->
+        <div class="flex items-center gap-4 pt-1">
+          <label for="member-photo" class="cursor-pointer group shrink-0">
+            <div id="member-photo-preview" class="w-16 h-16 rounded-full bg-gradient-to-br from-sky-100 to-pink-100 border-2 border-dashed border-pink-300 flex items-center justify-center overflow-hidden group-hover:border-rose-400 transition">
+              <svg class="w-5 h-5 text-pink-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            </div>
+            <input id="member-photo" type="file" accept="image/*" class="hidden" />
+          </label>
+          <div class="flex-1 min-w-0">
+            <p class="text-xs font-bold text-[#3D314A]">Profile Photo (Optional)</p>
+            <p class="text-[11px] text-[#7C6F89]">Tap circle to upload an image</p>
+            <button id="btn-clear-photo" type="button" class="hidden text-[11px] font-bold text-rose-500 hover:underline mt-0.5">Remove photo</button>
+          </div>
+        </div>
+
+        <!-- Name -->
+        <div>
+          <label for="member-name" class="block text-xs font-bold uppercase tracking-wide text-[#7C6F89] mb-1">Full Name <span class="text-rose-500">*</span></label>
+          <input id="member-name" type="text" required class="w-full px-4 py-2.5 rounded-2xl bg-pink-50/40 border border-pink-200 focus:border-rose-400 focus:bg-white focus:outline-none text-sm font-medium transition" />
+        </div>
+
+        <!-- DOB & POB -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="member-dob" class="block text-xs font-bold uppercase tracking-wide text-[#7C6F89] mb-1">Date of Birth</label>
+            <input id="member-dob" type="date" class="w-full px-3.5 py-2.5 rounded-2xl bg-pink-50/40 border border-pink-200 focus:border-rose-400 focus:bg-white focus:outline-none text-sm transition" />
+          </div>
+          <div>
+            <label for="member-pob" class="block text-xs font-bold uppercase tracking-wide text-[#7C6F89] mb-1">Place of Birth</label>
+            <input id="member-pob" type="text" class="w-full px-3.5 py-2.5 rounded-2xl bg-pink-50/40 border border-pink-200 focus:border-rose-400 focus:bg-white focus:outline-none text-sm transition" />
+          </div>
+        </div>
+
+        <!-- Card Color Theme -->
+        <div id="color-picker-wrap">
+          <span class="block text-xs font-bold uppercase tracking-wide text-[#7C6F89] mb-1.5">Card Pastel Color</span>
+          <div id="color-picker" class="flex flex-wrap items-center gap-2"></div>
+          <div id="mixed-color-preview" class="hidden items-center gap-2 p-2.5 rounded-2xl bg-pink-50/50 border border-pink-100 text-xs font-semibold text-[#7C6F89]"></div>
+        </div>
+
+        </div>
+
+        <div class="flex items-center gap-2.5 pt-2">
+          <button id="btn-delete-member" type="button" class="hidden px-4 py-2.5 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-sm transition">
+            Delete
+          </button>
+          <button id="btn-save-member" type="submit" class="flex-1 py-3 rounded-2xl bg-gradient-to-r from-pink-400 to-rose-400 hover:from-pink-500 hover:to-rose-500 text-white font-display font-semibold text-base shadow-md transition active:scale-[0.98]">
+            Save Member ✨
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Person Quick Action / Detail Modal -->
+  <div id="detail-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#3D314A]/30 modal-backdrop">
+    <div class="w-full sm:max-w-sm bg-white rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 cute-shadow border border-pink-100 animate-pop">
+      <div class="flex items-start justify-between mb-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="detail-avatar" class="w-14 h-14 rounded-full overflow-hidden border-2 border-pink-200 shrink-0 flex items-center justify-center text-xl font-display font-bold"></div>
+          <div class="min-w-0">
+            <h3 id="detail-name" class="font-display text-lg font-semibold text-[#3D314A] truncate"></h3>
+            <p id="detail-meta" class="text-xs text-[#7C6F89] mt-0.5"></p>
+          </div>
+        </div>
+        <button id="btn-close-detail" type="button" class="w-8 h-8 rounded-full bg-pink-50 hover:bg-pink-100 flex items-center justify-center text-[#7C6F89] shrink-0 transition" aria-label="Close">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="my-4 space-y-2">
+        <button id="quick-add-spouse" type="button" class="w-full py-2.5 px-3 rounded-2xl bg-pink-50 hover:bg-pink-100 border border-pink-200 text-rose-700 text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95">
+          <span class="text-base">💍</span>
+          <span>+ Spouse</span>
+        </button>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="quick-add-son" type="button" class="py-2.5 px-2 rounded-2xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-700 text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed">
+            <span class="text-base">👦</span>
+            <span>+ Son</span>
+          </button>
+          <button id="quick-add-daughter" type="button" class="py-2.5 px-2 rounded-2xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed">
+            <span class="text-base">👧</span>
+            <span>+ Daughter</span>
+          </button>
+          <button id="quick-add-father" type="button" class="py-2.5 px-2 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed">
+            <span class="text-base">👨</span>
+            <span>+ Father</span>
+          </button>
+          <button id="quick-add-mother" type="button" class="py-2.5 px-2 rounded-2xl bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-700 text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed">
+            <span class="text-base">👩</span>
+            <span>+ Mother</span>
+          </button>
+        </div>
+        <p id="detail-spouse-note" class="hidden text-[11px] text-center font-semibold text-[#7C6F89]">Add a spouse first to add a son or daughter.</p>
+      </div>
+
+      <button id="quick-edit-person" type="button" class="w-full py-2.5 rounded-2xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 font-bold text-sm transition">
+        Edit Details
+      </button>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal (Reset / Delete) -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#3D314A]/30 modal-backdrop">
+    <div class="w-full max-w-xs bg-white rounded-3xl p-6 cute-shadow border border-pink-100 text-center animate-pop">
+      <div class="text-3xl mb-2">🌷</div>
+      <h3 id="confirm-title" class="font-display text-lg font-semibold text-[#3D314A]">Are you sure?</h3>
+      <p id="confirm-desc" class="text-xs text-[#7C6F89] mt-1 mb-5"></p>
+      <div class="flex gap-2.5">
+        <button id="btn-confirm-cancel" type="button" class="flex-1 py-2.5 rounded-2xl bg-gray-100 hover:bg-gray-200 text-[#3D314A] font-bold text-sm transition">Cancel</button>
+        <button id="btn-confirm-ok" type="button" class="flex-1 py-2.5 rounded-2xl bg-rose-400 hover:bg-rose-500 text-white font-bold text-sm transition">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="pointer-events-none fixed bottom-20 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-all duration-300 translate-y-2">
+    <div id="toast-msg" class="px-4 py-2 rounded-full bg-[#3D314A] text-white text-xs font-bold shadow-lg"></div>
+  </div>
+
+  <script>
+    (() => {
+      // --- Constants & Pastel Themes ---
+      const STORAGE_KEY = 'blossom_family_tree_v1';
+      const CARD_W = 178;
+      const CARD_H = 128;
+      const SPOUSE_GAP = 34;
+      const SIBLING_GAP = 42;
+      const GEN_GAP = 92;
+
+      const PASTEL_SWATCHES = [
+        '#F472B6', // Rose Pink
+        '#38BDF8', // Sky Blue
+        '#34D399', // Mint Green
+        '#A78BFA', // Lavender
+        '#FB923C', // Peach
+        '#FBBF24', // Butter Gold
+        '#2DD4BF', // Aqua Teal
+        '#FB7185', // Coral
+        '#818CF8', // Periwinkle
+        '#E879F9'  // Orchid
+      ];
+
+      const LEGACY_MAP = {
+        pink: '#F472B6',
+        sky: '#38BDF8',
+        mint: '#34D399',
+        lavender: '#A78BFA',
+        peach: '#FB923C'
+      };
+
+      // --- State ---
+      let state = {
+        rootId: null,
+        people: {} // id -> { id, name, dob, pob, photo, color, spouseIds: [], parentIds: [] }
+      };
+
+      // Viewport transform
+      let view = { x: 0, y: 0, scale: 1 };
+      let layoutCache = { positions: {}, bounds: { minX: 0, minY: 0, maxX: 0, maxY: 0, width: 0, height: 0 }, links: [] };
+
+      // Modal State
+      let modalMode = 'add'; // 'add' | 'edit'
+      let editingPersonId = null;
+      let selectedRelType = 'spouse';
+      let pendingPhotoData = null;
+      let selectedColor = 'pink';
+      let detailPersonId = null;
+      let confirmCallback = null;
+
+      // --- DOM Elements ---
+      const onboardingView = document.getElementById('onboarding-view');
+      const onboardingForm = document.getElementById('onboarding-form');
+      const initNameInput = document.getElementById('init-name');
+      const initDobInput = document.getElementById('init-dob');
+      const initPobInput = document.getElementById('init-pob');
+      const initPhotoInput = document.getElementById('init-photo');
+      const initPhotoPreview = document.getElementById('init-photo-preview');
+
+      const btnAddMember = document.getElementById('btn-add-member');
+      const btnExport = document.getElementById('btn-export');
+      const btnReset = document.getElementById('btn-reset');
+
+      const viewport = document.getElementById('tree-viewport');
+      const stage = document.getElementById('tree-stage');
+      const linksSvg = document.getElementById('tree-links');
+      const nodesContainer = document.getElementById('tree-nodes');
+      const zoomLabel = document.getElementById('zoom-label');
+
+      const memberModal = document.getElementById('member-modal');
+      const modalTitle = document.getElementById('modal-title');
+      const memberForm = document.getElementById('member-form');
+      const relationSection = document.getElementById('relation-section');
+      const relAnchorSelect = document.getElementById('rel-anchor');
+      const secondParentWrap = document.getElementById('second-parent-wrap');
+      const relSecondParentSelect = document.getElementById('rel-second-parent');
+      const memberPhotoInput = document.getElementById('member-photo');
+      const memberPhotoPreview = document.getElementById('member-photo-preview');
+      const btnClearPhoto = document.getElementById('btn-clear-photo');
+      const memberNameInput = document.getElementById('member-name');
+      const memberDobInput = document.getElementById('member-dob');
+      const memberPobInput = document.getElementById('member-pob');
+      const colorPicker = document.getElementById('color-picker');
+      const btnDeleteMember = document.getElementById('btn-delete-member');
+
+      const detailModal = document.getElementById('detail-modal');
+      const detailAvatar = document.getElementById('detail-avatar');
+      const detailName = document.getElementById('detail-name');
+      const detailMeta = document.getElementById('detail-meta');
+
+      const confirmModal = document.getElementById('confirm-modal');
+      const confirmTitle = document.getElementById('confirm-title');
+      const confirmDesc = document.getElementById('confirm-desc');
+
+      const toastEl = document.getElementById('toast');
+      const toastMsg = document.getElementById('toast-msg');
+      let toastTimer = null;
+
+      // --- Utilities ---
+      function uid() {
+        return 'p_' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
+      }
+
+      function showToast(msg) {
+        toastMsg.textContent = msg;
+        toastEl.classList.remove('opacity-0', 'translate-y-2');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.add('opacity-0', 'translate-y-2');
+        }, 2600);
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // Ignore storage quota or sandbox restrictions
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.rootId && parsed.people && parsed.people[parsed.rootId]) {
+              state = parsed;
+              return true;
+            }
+          }
+        } catch (e) {
+          // Ignore
+        }
+        return false;
+      }
+
+      function hexToRgb(hex) {
+        const clean = (hex || '#F472B6').replace('#', '');
+        const num = parseInt(clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean, 16);
+        return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+      }
+
+      function rgbToHex(r, g, b) {
+        const toHex = n => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
+        return '#' + toHex(r) + toHex(g) + toHex(b);
+      }
+
+      function mixHex(hex1, hex2, weight2 = 0.5) {
+        const c1 = hexToRgb(hex1);
+        const c2 = hexToRgb(hex2);
+        const w1 = 1 - weight2;
+        return rgbToHex(c1.r * w1 + c2.r * weight2, c1.g * w1 + c2.g * weight2, c1.b * w1 + c2.b * weight2);
+      }
+
+      function resolveHex(colorVal) {
+        if (!colorVal) return PASTEL_SWATCHES[0];
+        if (colorVal.startsWith('#')) return colorVal;
+        return LEGACY_MAP[colorVal] || PASTEL_SWATCHES[0];
+      }
+
+      function getPastel(colorVal) {
+        const hex = resolveHex(colorVal);
+        return {
+          hex,
+          ring: hex,
+          border: mixHex(hex, '#FFFFFF', 0.45),
+          bg: mixHex(hex, '#FFFFFF', 0.86),
+          avatarBg: mixHex(hex, '#FFFFFF', 0.68),
+          text: '#3D314A'
+        };
+      }
+
+      function pickDistinctColor(excludeHexes = []) {
+        const excluded = new Set(excludeHexes.map(h => resolveHex(h).toLowerCase()));
+        const usedCounts = {};
+        for (const p of Object.values(state.people)) {
+          const h = resolveHex(p.color).toLowerCase();
+          usedCounts[h] = (usedCounts[h] || 0) + 1;
+        }
+        const candidates = PASTEL_SWATCHES.filter(h => !excluded.has(h.toLowerCase()));
+        const pool = candidates.length > 0 ? candidates : PASTEL_SWATCHES;
+        pool.sort((a, b) => (usedCounts[a.toLowerCase()] || 0) - (usedCounts[b.toLowerCase()] || 0));
+        return pool[0];
+      }
+
+      function getMixedChildColor(parentAId, parentBId) {
+        const pA = state.people[parentAId];
+        const pB = state.people[parentBId];
+        if (pA && pB) return mixHex(resolveHex(pA.color), resolveHex(pB.color), 0.5);
+        if (pA) return resolveHex(pA.color);
+        if (pB) return resolveHex(pB.color);
+        return PASTEL_SWATCHES[0];
+      }
+
+      function syncChildrenColors(parentId) {
+        for (const child of getChildrenOf(parentId)) {
+          const parents = getParentsOf(child);
+          if (parents.length >= 2) {
+            child.color = getMixedChildColor(parents[0], parents[1]);
+          } else if (parents.length === 1) {
+            child.color = resolveHex(state.people[parents[0]].color);
+          }
+          syncChildrenColors(child.id);
+        }
+      }
+
+      function getInitials(name) {
+        const parts = (name || '?').trim().split(/\s+/);
+        if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+        return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+      }
+
+      function formatDob(dob) {
+        if (!dob) return '';
+        const d = new Date(dob + 'T00:00:00');
+        if (isNaN(d.getTime())) return dob;
+        return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+      }
+
+      function readImageAsDataUrl(file, callback) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const rawUrl = e.target.result;
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const maxDim = 320;
+              let w = img.width || 320, h = img.height || 320;
+              if (w > maxDim || h > maxDim) {
+                if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+                else { w = Math.round(w * maxDim / h); h = maxDim; }
+              }
+              const c = document.createElement('canvas');
+              c.width = w; c.height = h;
+              const ctx = c.getContext('2d');
+              ctx.drawImage(img, 0, 0, w, h);
+              const outMime = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+              callback(c.toDataURL(outMime, 0.88));
+            } catch (err) {
+              callback(rawUrl);
+            }
+          };
+          img.onerror = () => callback(rawUrl);
+          img.src = rawUrl;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      // --- Graph Helpers ---
+      function getParentsOf(p) {
+        if (!p) return [];
+        const set = new Set((p.parentIds || []).filter(pid => state.people[pid]));
+        if (p.fatherId && state.people[p.fatherId]) set.add(p.fatherId);
+        if (p.motherId && state.people[p.motherId]) set.add(p.motherId);
+        return Array.from(set);
+      }
+
+      function hasFather(p) {
+        if (!p) return false;
+        if (p.fatherId && state.people[p.fatherId]) return true;
+        // Fallback if created via 2-parent child linkage without explicit fatherId
+        return getParentsOf(p).length >= 2;
+      }
+
+      function hasMother(p) {
+        if (!p) return false;
+        if (p.motherId && state.people[p.motherId]) return true;
+        return getParentsOf(p).length >= 2;
+      }
+
+      function getChildrenOf(personId) {
+        return Object.values(state.people).filter(p => getParentsOf(p).includes(personId));
+      }
+
+      function getDescendantsSet(personId) {
+        const res = new Set();
+        const q = [personId];
+        while (q.length > 0) {
+          const cid = q.shift();
+          for (const ch of getChildrenOf(cid)) {
+            if (!res.has(ch.id)) {
+              res.add(ch.id);
+              q.push(ch.id);
+            }
+          }
+        }
+        return res;
+      }
+
+      function getAncestorsSet(personId) {
+        const res = new Set();
+        const q = [personId];
+        while (q.length > 0) {
+          const cid = q.shift();
+          const p = state.people[cid];
+          if (!p) continue;
+          for (const pid of getParentsOf(p)) {
+            if (!res.has(pid)) {
+              res.add(pid);
+              q.push(pid);
+            }
+          }
+        }
+        return res;
+      }
+
+      function getEligibleExistingCandidates(anchorId, relType) {
+        const anchor = state.people[anchorId];
+        if (!anchor) return [];
+        const descendants = getDescendantsSet(anchorId);
+        const ancestors = getAncestorsSet(anchorId);
+        const existingSpouses = new Set(anchor.spouseIds || []);
+        const existingParents = new Set(getParentsOf(anchor));
+
+        const list = [];
+        for (const p of Object.values(state.people)) {
+          if (p.id === anchorId) continue;
+          let priority = 10;
+          let tag = '';
+
+          if (relType === 'mother') {
+            if (descendants.has(p.id) || existingParents.has(p.id) || existingSpouses.has(p.id)) continue;
+            if (p.gender === 'male') continue;
+            if (anchor.fatherId && state.people[anchor.fatherId]?.spouseIds.includes(p.id)) {
+              priority = 1;
+              tag = ` (${state.people[anchor.fatherId].name}'s spouse)`;
+            }
+          } else if (relType === 'father') {
+            if (descendants.has(p.id) || existingParents.has(p.id) || existingSpouses.has(p.id)) continue;
+            if (p.gender === 'female') continue;
+            if (anchor.motherId && state.people[anchor.motherId]?.spouseIds.includes(p.id)) {
+              priority = 1;
+              tag = ` (${state.people[anchor.motherId].name}'s spouse)`;
+            }
+          } else if (relType === 'spouse') {
+            if (existingSpouses.has(p.id) || existingParents.has(p.id) || descendants.has(p.id) || ancestors.has(p.id)) continue;
+          } else if (relType === 'son' || relType === 'daughter') {
+            if (ancestors.has(p.id) || existingSpouses.has(p.id) || existingParents.has(p.id)) continue;
+            if (getParentsOf(p).length >= 2) continue;
+            if (relType === 'son' && p.gender === 'female') continue;
+            if (relType === 'daughter' && p.gender === 'male') continue;
+          }
+          list.push({ person: p, priority, tag });
+        }
+
+        list.sort((a, b) => a.priority - b.priority || a.person.name.localeCompare(b.person.name));
+        return list;
+      }
+
+      function addSpouseRelation(aId, bId) {
+        const a = state.people[aId], b = state.people[bId];
+        if (!a || !b || aId === bId) return;
+        if (!a.spouseIds.includes(bId)) a.spouseIds.push(bId);
+        if (!b.spouseIds.includes(aId)) b.spouseIds.push(aId);
+      }
+
+      function deletePerson(id) {
+        if (!state.people[id]) return;
+        const ids = Object.keys(state.people);
+        if (ids.length <= 1) {
+          state = { rootId: null, people: {} };
+          saveState();
+          renderApp();
+          return;
+        }
+        for (const p of Object.values(state.people)) {
+          p.spouseIds = (p.spouseIds || []).filter(sid => sid !== id);
+          p.parentIds = (p.parentIds || []).filter(pid => pid !== id);
+          if (p.fatherId === id) p.fatherId = null;
+          if (p.motherId === id) p.motherId = null;
+        }
+        delete state.people[id];
+        if (state.rootId === id) {
+          state.rootId = Object.keys(state.people)[0];
+        }
+        saveState();
+        renderApp();
+        showToast('Member removed');
+      }
+
+      // --- Tree Layout Engine ---
+      // Computes generational levels via BFS, groups spouses into horizontal clusters,
+      // and balances parent/child X coordinates with zero overlap.
+      function computeLayout() {
+        const peopleList = Object.values(state.people);
+        if (peopleList.length === 0) {
+          layoutCache = { positions: {}, bounds: { minX: 0, minY: 0, maxX: 0, maxY: 0, width: 0, height: 0 }, links: [] };
+          return;
+        }
+
+        // 1. Assign generations using BFS from rootId
+        const gen = {};
+        const queue = [state.rootId];
+        gen[state.rootId] = 0;
+
+        while (queue.length > 0) {
+          const currId = queue.shift();
+          const curr = state.people[currId];
+          if (!curr) continue;
+          const g = gen[currId];
+
+          // Spouses -> same generation
+          for (const sid of (curr.spouseIds || [])) {
+            if (state.people[sid] && gen[sid] === undefined) {
+              gen[sid] = g;
+              queue.push(sid);
+            }
+          }
+          // Parents -> g - 1
+          for (const pid of (curr.parentIds || [])) {
+            if (state.people[pid] && gen[pid] === undefined) {
+              gen[pid] = g - 1;
+              queue.push(pid);
+            }
+          }
+          // Children -> g + 1
+          for (const child of getChildrenOf(currId)) {
+            if (gen[child.id] === undefined) {
+              gen[child.id] = g + 1;
+              queue.push(child.id);
+            }
+          }
+        }
+
+        // Handle any disconnected nodes gracefully
+        for (const p of peopleList) {
+          if (gen[p.id] === undefined) gen[p.id] = 0;
+        }
+
+        // Strict generational relaxation: guarantee every child is strictly 1 level below their parents
+        // and spouses share the same generation level.
+        for (let pass = 0; pass < peopleList.length + 2; pass++) {
+          let changed = false;
+          for (const p of peopleList) {
+            const parents = getParentsOf(p);
+            if (parents.length > 0) {
+              const targetParentG = Math.max(...parents.map(pid => gen[pid]));
+              for (const pid of parents) {
+                if (gen[pid] !== targetParentG) {
+                  gen[pid] = targetParentG;
+                  changed = true;
+                }
+              }
+              if (gen[p.id] !== targetParentG + 1) {
+                gen[p.id] = targetParentG + 1;
+                changed = true;
+              }
+            }
+            for (const sid of (p.spouseIds || [])) {
+              if (state.people[sid] && gen[sid] !== gen[p.id]) {
+                const maxG = Math.max(gen[sid], gen[p.id]);
+                gen[sid] = maxG;
+                gen[p.id] = maxG;
+                changed = true;
+              }
+            }
+          }
+          if (!changed) break;
+        }
+
+        const minG = Math.min(...Object.values(gen));
+        const maxG = Math.max(...Object.values(gen));
+
+        // 2. Group each generation into spouse clusters
+        // A cluster is an ordered array of person IDs sitting side-by-side
+        const genClusters = {};
+        for (let g = minG; g <= maxG; g++) {
+          genClusters[g] = [];
+          const inGen = peopleList.filter(p => gen[p.id] === g);
+          const visited = new Set();
+
+          for (const p of inGen) {
+            if (visited.has(p.id)) continue;
+            // BFS connected component of spouses in same generation
+            const cluster = [];
+            const q = [p.id];
+            visited.add(p.id);
+            while (q.length > 0) {
+              const cid = q.shift();
+              cluster.push(cid);
+              const cp = state.people[cid];
+              for (const sid of (cp.spouseIds || [])) {
+                if (gen[sid] === g && !visited.has(sid)) {
+                  visited.add(sid);
+                  q.push(sid);
+                }
+              }
+            }
+            // If cluster has > 2 spouses, put the hub person in the middle for nicer links
+            if (cluster.length >= 3) {
+              cluster.sort((a, b) => (state.people[b].spouseIds.length) - (state.people[a].spouseIds.length));
+              const hub = cluster.shift();
+              const mid = Math.floor(cluster.length / 2);
+              cluster.splice(mid, 0, hub);
+            }
+            genClusters[g].push({
+              ids: cluster,
+              x: 0, // left X of cluster
+              width: cluster.length * CARD_W + (cluster.length - 1) * SPOUSE_GAP
+            });
+          }
+        }
+
+        // Helper: get node center X from current cluster positions
+        const nodePos = {};
+        function syncNodePositions() {
+          for (let g = minG; g <= maxG; g++) {
+            const y = (g - minG) * (CARD_H + GEN_GAP);
+            for (const cl of genClusters[g]) {
+              cl.ids.forEach((id, idx) => {
+                nodePos[id] = {
+                  x: cl.x + idx * (CARD_W + SPOUSE_GAP),
+                  y,
+                  gen: g - minG
+                };
+              });
+            }
+          }
+        }
+
+        // Initial left-to-right placement per generation
+        for (let g = minG; g <= maxG; g++) {
+          let cursor = 0;
+          for (const cl of genClusters[g]) {
+            cl.x = cursor;
+            cursor += cl.width + SIBLING_GAP;
+          }
+        }
+        syncNodePositions();
+
+        // 3. Multi-pass barycenter alignment & overlap resolution
+        for (let iter = 0; iter < 4; iter++) {
+          // Top-down pass: align children under parents
+          for (let g = minG + 1; g <= maxG; g++) {
+            for (const cl of genClusters[g]) {
+              const parentCenters = [];
+              for (const id of cl.ids) {
+                for (const pid of getParentsOf(state.people[id])) {
+                  if (nodePos[pid]) parentCenters.push(nodePos[pid].x + CARD_W / 2);
+                }
+              }
+              if (parentCenters.length > 0) {
+                const targetCenter = parentCenters.reduce((a, b) => a + b, 0) / parentCenters.length;
+                cl.x = targetCenter - cl.width / 2;
+              }
+            }
+            // Sort by desired X and resolve overlaps
+            genClusters[g].sort((a, b) => a.x - b.x);
+            for (let i = 1; i < genClusters[g].length; i++) {
+              const prev = genClusters[g][i - 1];
+              const curr = genClusters[g][i];
+              const minAllowed = prev.x + prev.width + SIBLING_GAP;
+              if (curr.x < minAllowed) curr.x = minAllowed;
+            }
+            syncNodePositions();
+          }
+
+          // Bottom-up pass: center parents over children
+          for (let g = maxG - 1; g >= minG; g--) {
+            for (const cl of genClusters[g]) {
+              const childCenters = [];
+              for (const id of cl.ids) {
+                for (const ch of getChildrenOf(id)) {
+                  if (nodePos[ch.id]) childCenters.push(nodePos[ch.id].x + CARD_W / 2);
+                }
+              }
+              if (childCenters.length > 0) {
+                const targetCenter = childCenters.reduce((a, b) => a + b, 0) / childCenters.length;
+                cl.x = targetCenter - cl.width / 2;
+              }
+            }
+            genClusters[g].sort((a, b) => a.x - b.x);
+            for (let i = 1; i < genClusters[g].length; i++) {
+              const prev = genClusters[g][i - 1];
+              const curr = genClusters[g][i];
+              const minAllowed = prev.x + prev.width + SIBLING_GAP;
+              if (curr.x < minAllowed) curr.x = minAllowed;
+            }
+            syncNodePositions();
+          }
+        }
+
+        // Normalize bounding box to start near (60, 60)
+        const allX = Object.values(nodePos).map(p => p.x);
+        const allY = Object.values(nodePos).map(p => p.y);
+        const minX = Math.min(...allX);
+        const minY = Math.min(...allY);
+        const pad = 64;
+
+        for (const id of Object.keys(nodePos)) {
+          nodePos[id].x = nodePos[id].x - minX + pad;
+          nodePos[id].y = nodePos[id].y - minY + pad;
+        }
+
+        const maxX = Math.max(...Object.values(nodePos).map(p => p.x + CARD_W)) + pad;
+        const maxY = Math.max(...Object.values(nodePos).map(p => p.y + CARD_H)) + pad;
+
+        // 4. Build Link Descriptors (Spouse links & Parent-Child links)
+        const links = [];
+        const seenSpousePairs = new Set();
+
+        for (const p of peopleList) {
+          const p1 = nodePos[p.id];
+          if (!p1) continue;
+          for (const sid of (p.spouseIds || [])) {
+            const pairKey = [p.id, sid].sort().join('|');
+            if (seenSpousePairs.has(pairKey)) continue;
+            seenSpousePairs.add(pairKey);
+            const p2 = nodePos[sid];
+            if (!p2) continue;
+
+            const left = p1.x <= p2.x ? p1 : p2;
+            const right = p1.x <= p2.x ? p2 : p1;
+            const adjacent = Math.abs((left.x + CARD_W) - right.x) <= SPOUSE_GAP + 8 && Math.abs(left.y - right.y) < 5;
+
+            links.push({
+              type: 'spouse',
+              x1: left.x + CARD_W,
+              y1: left.y + CARD_H / 2,
+              x2: right.x,
+              y2: right.y + CARD_H / 2,
+              adjacent
+            });
+          }
+        }
+
+        // Group children by their exact parent set so sibling lines share a neat bus bar
+        const familyGroups = {};
+        for (const p of peopleList) {
+          const validParents = getParentsOf(p).filter(pid => nodePos[pid]).sort();
+          if (validParents.length === 0) continue;
+          const key = validParents.join('|');
+          if (!familyGroups[key]) familyGroups[key] = { parentIds: validParents, childIds: [] };
+          familyGroups[key].childIds.push(p.id);
+        }
+
+        for (const grp of Object.values(familyGroups)) {
+          let originX, originY;
+          if (grp.parentIds.length >= 2) {
+            const a = nodePos[grp.parentIds[0]];
+            const b = nodePos[grp.parentIds[1]];
+            const left = a.x <= b.x ? a : b;
+            const right = a.x <= b.x ? b : a;
+            const adjacent = Math.abs((left.x + CARD_W) - right.x) <= SPOUSE_GAP + 8;
+            originX = ((left.x + CARD_W) + right.x) / 2;
+            originY = adjacent ? (left.y + CARD_H / 2) : (left.y + CARD_H / 2 - 21);
+          } else {
+            const a = nodePos[grp.parentIds[0]];
+            originX = a.x + CARD_W / 2;
+            originY = a.y + CARD_H;
+          }
+
+          const childrenCoords = grp.childIds.map(cid => ({
+            id: cid,
+            x: nodePos[cid].x + CARD_W / 2,
+            y: nodePos[cid].y
+          }));
+
+          const busY = Math.min(...childrenCoords.map(c => c.y)) - GEN_GAP * 0.48;
+          links.push({
+            type: 'family',
+            originX,
+            originY,
+            busY,
+            children: childrenCoords
+          });
+        }
+
+        layoutCache = {
+          positions: nodePos,
+          bounds: { minX: 0, minY: 0, maxX, maxY, width: maxX, height: maxY },
+          links
+        };
+      }
+
+      // --- Rendering ---
+      function renderTree() {
+        computeLayout();
+        const { positions, bounds, links } = layoutCache;
+
+        linksSvg.setAttribute('width', bounds.width);
+        linksSvg.setAttribute('height', bounds.height);
+        linksSvg.style.width = bounds.width + 'px';
+        linksSvg.style.height = bounds.height + 'px';
+        nodesContainer.style.width = bounds.width + 'px';
+        nodesContainer.style.height = bounds.height + 'px';
+
+        // Render SVG Links
+        let svgHtml = '';
+        for (const link of links) {
+          if (link.type === 'spouse') {
+            if (link.adjacent) {
+              const mx = (link.x1 + link.x2) / 2;
+              const my = link.y1;
+              svgHtml += `
+                <line x1="${link.x1}" y1="${my}" x2="${link.x2}" y2="${my}" stroke="#F472B6" stroke-width="2.5" stroke-dasharray="5 4" stroke-linecap="round" />
+                <circle cx="${mx}" cy="${my}" r="10" fill="#FFF1F6" stroke="#FBCFE8" stroke-width="1.5" />
+                <text x="${mx}" y="${my + 3.5}" text-anchor="middle" font-size="10" fill="#EC4899">♥</text>
+              `;
+            } else {
+              // Curved arc for non-adjacent spouses
+              const mx = (link.x1 + link.x2) / 2;
+              const cy = link.y1 - 42;
+              svgHtml += `
+                <path d="M ${link.x1} ${link.y1} Q ${mx} ${cy} ${link.x2} ${link.y2}" fill="none" stroke="#F472B6" stroke-width="2.2" stroke-dasharray="5 4" />
+                <circle cx="${mx}" cy="${(link.y1 + cy) / 2}" r="9" fill="#FFF1F6" stroke="#FBCFE8" stroke-width="1.5" />
+                <text x="${mx}" y="${(link.y1 + cy) / 2 + 3.5}" text-anchor="middle" font-size="9" fill="#EC4899">♥</text>
+              `;
+            }
+          } else if (link.type === 'family') {
+            // Vertical stem from parent(s) to busY
+            svgHtml += `<path d="M ${link.originX} ${link.originY} L ${link.originX} ${link.busY}" fill="none" stroke="#CBD5E1" stroke-width="2.5" stroke-linecap="round" />`;
+            // Horizontal bus spanning originX and all children
+            const xs = [link.originX, ...link.children.map(c => c.x)];
+            const minBusX = Math.min(...xs);
+            const maxBusX = Math.max(...xs);
+            if (maxBusX > minBusX) {
+              svgHtml += `<path d="M ${minBusX} ${link.busY} L ${maxBusX} ${link.busY}" fill="none" stroke="#CBD5E1" stroke-width="2.5" stroke-linecap="round" />`;
+            }
+            // Drops to each child
+            for (const ch of link.children) {
+              svgHtml += `<path d="M ${ch.x} ${link.busY} L ${ch.x} ${ch.y}" fill="none" stroke="#CBD5E1" stroke-width="2.5" stroke-linecap="round" />`;
+              svgHtml += `<circle cx="${ch.x}" cy="${ch.y}" r="3.5" fill="#94A3B8" />`;
+            }
+          }
+        }
+        linksSvg.innerHTML = svgHtml;
+
+        // Render Person Cards
+        nodesContainer.innerHTML = '';
+        for (const [id, pos] of Object.entries(positions)) {
+          const p = state.people[id];
+          if (!p) continue;
+          const theme = getPastel(p.color);
+          const isRoot = id === state.rootId;
+
+          const card = document.createElement('div');
+          card.className = 'person-card absolute rounded-3xl p-3 cursor-pointer flex flex-col items-center text-center select-none';
+          card.style.left = pos.x + 'px';
+          card.style.top = pos.y + 'px';
+          card.style.width = CARD_W + 'px';
+          card.style.height = CARD_H + 'px';
+          card.style.backgroundColor = theme.bg;
+          card.style.border = `2px solid ${theme.border}`;
+          card.style.boxShadow = '0 8px 20px -6px rgba(61, 49, 74, 0.1)';
+
+          const avatarHtml = p.photo
+            ? `<img src="${p.photo}" alt="${p.name}" class="w-12 h-12 rounded-full object-cover border-2" style="border-color: ${theme.ring}" />`
+            : `<div class="w-12 h-12 rounded-full flex items-center justify-center font-display font-bold text-base border-2" style="background:${theme.avatarBg}; border-color:${theme.ring}; color:${theme.text}">${getInitials(p.name)}</div>`;
+
+          const dobStr = p.dob ? formatDob(p.dob) : '';
+          const metaParts = [dobStr, p.pob].filter(Boolean);
+          const metaText = metaParts.join(' · ') || (isRoot ? 'You (Root)' : 'Family Member');
+
+          card.innerHTML = `
+            ${isRoot ? `<span class="absolute -top-2.5 right-3 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-400 text-white shadow-sm">Me ✨</span>` : ''}
+            <div class="mb-1.5 shrink-0">${avatarHtml}</div>
+            <div class="font-display font-semibold text-sm text-[#3D314A] leading-tight line-clamp-1 w-full px-1">${escapeHtml(p.name)}</div>
+            <div class="text-[11px] text-[#7C6F89] leading-tight line-clamp-2 mt-0.5 w-full px-1">${escapeHtml(metaText)}</div>
+          `;
+
+          card.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openDetailModal(id);
+          });
+
+          nodesContainer.appendChild(card);
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, s => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[s]));
+      }
+
+      function renderApp() {
+        const hasTree = Boolean(state.rootId && state.people[state.rootId]);
+        if (hasTree) {
+          onboardingView.classList.add('hidden');
+          viewport.classList.remove('hidden');
+          btnAddMember.classList.remove('hidden');
+          btnExport.classList.remove('hidden');
+          btnReset.classList.remove('hidden');
+          renderTree();
+          fitTreeToView();
+        } else {
+          onboardingView.classList.remove('hidden');
+          viewport.classList.add('hidden');
+          btnAddMember.classList.add('hidden');
+          btnExport.classList.add('hidden');
+          btnReset.classList.add('hidden');
+        }
+      }
+
+      // --- Pan & Zoom ---
+      function applyTransform() {
+        stage.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
+        zoomLabel.textContent = Math.round(view.scale * 100) + '%';
+      }
+
+      function fitTreeToView() {
+        const vw = viewport.clientWidth;
+        const vh = viewport.clientHeight;
+        const tw = layoutCache.bounds.width || 300;
+        const th = layoutCache.bounds.height || 300;
+        if (vw === 0 || vh === 0) return;
+
+        const scaleX = (vw - 32) / tw;
+        const scaleY = (vh - 32) / th;
+        view.scale = Math.max(0.3, Math.min(1.05, Math.min(scaleX, scaleY)));
+        view.x = (vw - tw * view.scale) / 2;
+        view.y = (vh - th * view.scale) / 2;
+        applyTransform();
+      }
+
+      function zoomBy(factor, cx, cy) {
+        const vw = viewport.clientWidth;
+        const vh = viewport.clientHeight;
+        const pivotX = cx !== undefined ? cx : vw / 2;
+        const pivotY = cy !== undefined ? cy : vh / 2;
+
+        const newScale = Math.max(0.25, Math.min(2.2, view.scale * factor));
+        const ratio = newScale / view.scale;
+        view.x = pivotX - (pivotX - view.x) * ratio;
+        view.y = pivotY - (pivotY - view.y) * ratio;
+        view.scale = newScale;
+        applyTransform();
+      }
+
+      // Pointer drag & pinch-to-zoom
+      let activePointers = new Map();
+      let lastPinchDist = null;
+      let isDragging = false;
+      let dragStart = { x: 0, y: 0 };
+
+      viewport.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('.person-card') || e.target.closest('button')) return;
+        viewport.setPointerCapture(e.pointerId);
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activePointers.size === 1) {
+          isDragging = true;
+          dragStart = { x: e.clientX - view.x, y: e.clientY - view.y };
+        } else if (activePointers.size === 2) {
+          isDragging = false;
+          const pts = Array.from(activePointers.values());
+          lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        }
+      });
+
+      viewport.addEventListener('pointermove', (e) => {
+        if (!activePointers.has(e.pointerId)) return;
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (activePointers.size === 1 && isDragging) {
+          view.x = e.clientX - dragStart.x;
+          view.y = e.clientY - dragStart.y;
+          applyTransform();
+        } else if (activePointers.size === 2) {
+          const pts = Array.from(activePointers.values());
+          const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          if (lastPinchDist && dist > 0) {
+            const rect = viewport.getBoundingClientRect();
+            const midX = (pts[0].x + pts[1].x) / 2 - rect.left;
+            const midY = (pts[0].y + pts[1].y) / 2 - rect.top;
+            zoomBy(dist / lastPinchDist, midX, midY);
+          }
+          lastPinchDist = dist;
+        }
+      });
+
+      function endPointer(e) {
+        activePointers.delete(e.pointerId);
+        if (activePointers.size < 2) lastPinchDist = null;
+        if (activePointers.size === 0) isDragging = false;
+      }
+      viewport.addEventListener('pointerup', endPointer);
+      viewport.addEventListener('pointercancel', endPointer);
+
+      viewport.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const rect = viewport.getBoundingClientRect();
+        const factor = e.deltaY < 0 ? 1.1 : 0.9;
+        zoomBy(factor, e.clientX - rect.left, e.clientY - rect.top);
+      }, { passive: false });
+
+      document.getElementById('btn-zoom-in').addEventListener('click', () => zoomBy(1.2));
+      document.getElementById('btn-zoom-out').addEventListener('click', () => zoomBy(0.82));
+      document.getElementById('btn-zoom-fit').addEventListener('click', fitTreeToView);
+
+      // --- Onboarding Logic ---
+      let initPhotoData = null;
+      initPhotoInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        readImageAsDataUrl(file, (dataUrl) => {
+          initPhotoData = dataUrl;
+          initPhotoPreview.innerHTML = `<img src="${dataUrl}" alt="Preview" class="w-full h-full object-cover" />`;
+        });
+      });
+
+      onboardingForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = initNameInput.value.trim();
+        if (!name) return;
+        const id = uid();
+        state = {
+          rootId: id,
+          people: {
+            [id]: {
+              id,
+              name,
+              dob: initDobInput.value || '',
+              pob: initPobInput.value.trim() || '',
+              photo: initPhotoData || null,
+              color: PASTEL_SWATCHES[0],
+              spouseIds: [],
+              parentIds: [],
+              fatherId: null,
+              motherId: null
+            }
+          }
+        };
+        saveState();
+        renderApp();
+        showToast('Family tree started!');
+      });
+
+      // --- Color Picker UI ---
+      const mixedColorPreview = document.getElementById('mixed-color-preview');
+
+      function renderColorPicker() {
+        const isChildAdd = modalMode === 'add' && (selectedRelType === 'son' || selectedRelType === 'daughter');
+        const isChildEdit = modalMode === 'edit' && editingPersonId && getParentsOf(state.people[editingPersonId]).length >= 2;
+
+        if (isChildAdd || isChildEdit) {
+          colorPicker.classList.add('hidden');
+          mixedColorPreview.classList.remove('hidden');
+          mixedColorPreview.classList.add('flex');
+
+          let p1, p2;
+          if (isChildAdd) {
+            p1 = state.people[relAnchorSelect.value];
+            p2 = state.people[relSecondParentSelect.value];
+          } else {
+            const parents = getParentsOf(state.people[editingPersonId]);
+            p1 = state.people[parents[0]];
+            p2 = state.people[parents[1]];
+          }
+          const c1 = p1 ? resolveHex(p1.color) : PASTEL_SWATCHES[0];
+          const c2 = p2 ? resolveHex(p2.color) : PASTEL_SWATCHES[1];
+          const mixed = mixHex(c1, c2, 0.5);
+          selectedColor = mixed;
+          mixedColorPreview.innerHTML = `
+            <span class="w-4 h-4 rounded-full border border-white shadow-sm shrink-0" style="background:${c1}"></span>
+            <span>+</span>
+            <span class="w-4 h-4 rounded-full border border-white shadow-sm shrink-0" style="background:${c2}"></span>
+            <span>=</span>
+            <span class="w-5 h-5 rounded-full border-2 border-white shadow-sm shrink-0" style="background:${mixed}"></span>
+            <span class="ml-1">Mixed from parents' colors</span>
+          `;
+          return;
+        }
+
+        colorPicker.classList.remove('hidden');
+        mixedColorPreview.classList.add('hidden');
+        mixedColorPreview.classList.remove('flex');
+        colorPicker.innerHTML = '';
+
+        const curHex = resolveHex(selectedColor).toLowerCase();
+        for (const hex of PASTEL_SWATCHES) {
+          const t = getPastel(hex);
+          const isSelected = curHex === hex.toLowerCase();
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'w-7 h-7 rounded-full border-2 transition transform hover:scale-110 flex items-center justify-center';
+          btn.style.backgroundColor = t.avatarBg;
+          btn.style.borderColor = isSelected ? t.ring : t.border;
+          if (isSelected) {
+            btn.innerHTML = `<svg class="w-3.5 h-3.5" style="color:${t.text}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+          }
+          btn.addEventListener('click', () => {
+            selectedColor = hex;
+            renderColorPicker();
+          });
+          colorPicker.appendChild(btn);
+        }
+      }
+
+      // --- Member Modal Logic ---
+      const parentLimitNote = document.getElementById('parent-limit-note');
+      const sourceModeWrap = document.getElementById('source-mode-wrap');
+      const btnSourceNew = document.getElementById('btn-source-new');
+      const btnSourceExisting = document.getElementById('btn-source-existing');
+      const existingPersonWrap = document.getElementById('existing-person-wrap');
+      const existingPersonSelect = document.getElementById('existing-person-select');
+      const newPersonFields = document.getElementById('new-person-fields');
+      const btnSaveMember = document.getElementById('btn-save-member');
+      let sourceMode = 'new'; // 'new' | 'existing'
+
+      function updateSourceModeUI() {
+        const anchorId = relAnchorSelect.value;
+        const candidates = modalMode === 'add' ? getEligibleExistingCandidates(anchorId, selectedRelType) : [];
+
+        if (modalMode !== 'add' || candidates.length === 0) {
+          sourceMode = 'new';
+          sourceModeWrap.classList.add('hidden');
+          existingPersonWrap.classList.add('hidden');
+          newPersonFields.classList.remove('hidden');
+          memberNameInput.required = true;
+          btnSaveMember.textContent = 'Save Member ✨';
+          return;
+        }
+
+        sourceModeWrap.classList.remove('hidden');
+        existingPersonSelect.innerHTML = '';
+        for (const item of candidates) {
+          const opt = document.createElement('option');
+          opt.value = item.person.id;
+          opt.textContent = item.person.name + item.tag;
+          existingPersonSelect.appendChild(opt);
+        }
+
+        if (sourceMode === 'existing') {
+          btnSourceNew.className = 'py-1.5 rounded-lg text-xs font-bold text-[#7C6F89] hover:text-[#3D314A] transition';
+          btnSourceExisting.className = 'py-1.5 rounded-lg text-xs font-bold bg-rose-400 text-white shadow-sm transition';
+          existingPersonWrap.classList.remove('hidden');
+          newPersonFields.classList.add('hidden');
+          memberNameInput.required = false;
+          btnSaveMember.textContent = 'Link Member 🔗';
+        } else {
+          btnSourceNew.className = 'py-1.5 rounded-lg text-xs font-bold bg-rose-400 text-white shadow-sm transition';
+          btnSourceExisting.className = 'py-1.5 rounded-lg text-xs font-bold text-[#7C6F89] hover:text-[#3D314A] transition';
+          existingPersonWrap.classList.add('hidden');
+          newPersonFields.classList.remove('hidden');
+          memberNameInput.required = true;
+          btnSaveMember.textContent = 'Save Member ✨';
+        }
+      }
+
+      btnSourceNew.addEventListener('click', () => {
+        sourceMode = 'new';
+        updateSourceModeUI();
+      });
+      btnSourceExisting.addEventListener('click', () => {
+        sourceMode = 'existing';
+        updateSourceModeUI();
+      });
+
+      function updateRelTypeButtons() {
+        const anchor = state.people[relAnchorSelect.value];
+        const fatherTaken = hasFather(anchor);
+        const motherTaken = hasMother(anchor);
+        const hasSpouse = Boolean(anchor && anchor.spouseIds && anchor.spouseIds.length > 0);
+
+        document.querySelectorAll('.rel-type-btn').forEach(btn => {
+          const rel = btn.dataset.rel;
+          const disabled =
+            (rel === 'father' && fatherTaken) ||
+            (rel === 'mother' && motherTaken) ||
+            ((rel === 'son' || rel === 'daughter') && !hasSpouse);
+          btn.disabled = disabled;
+          const active = rel === selectedRelType && !disabled;
+
+          if (disabled) {
+            btn.className = 'rel-type-btn py-2 px-1.5 rounded-xl border border-gray-200 bg-gray-100 text-gray-400 text-xs font-bold flex flex-col items-center gap-0.5 cursor-not-allowed opacity-60' + (rel === 'mother' ? ' col-span-3 sm:col-span-1' : '');
+          } else if (active) {
+            btn.className = 'rel-type-btn py-2 px-1.5 rounded-xl border-2 border-rose-400 bg-white text-rose-600 text-xs font-bold transition flex flex-col items-center gap-0.5 shadow-sm' + (rel === 'mother' ? ' col-span-3 sm:col-span-1' : '');
+          } else {
+            btn.className = 'rel-type-btn py-2 px-1.5 rounded-xl border border-pink-200 bg-white/60 text-[#7C6F89] hover:bg-white text-xs font-bold transition flex flex-col items-center gap-0.5' + (rel === 'mother' ? ' col-span-3 sm:col-span-1' : '');
+          }
+        });
+
+        if (
+          (selectedRelType === 'father' && fatherTaken) ||
+          (selectedRelType === 'mother' && motherTaken) ||
+          ((selectedRelType === 'son' || selectedRelType === 'daughter') && !hasSpouse)
+        ) {
+          selectedRelType = 'spouse';
+          updateRelTypeButtons();
+          return;
+        }
+
+        const notes = [];
+        if (!hasSpouse) notes.push('Add a spouse first to add a son or daughter.');
+        if (fatherTaken && motherTaken) notes.push('Father and Mother are already set.');
+        else if (fatherTaken) notes.push('Father is already set.');
+        else if (motherTaken) notes.push('Mother is already set.');
+
+        if (notes.length > 0) {
+          parentLimitNote.textContent = notes.join(' ');
+          parentLimitNote.classList.remove('hidden');
+        } else {
+          parentLimitNote.classList.add('hidden');
+        }
+
+        updateSecondParentOptions();
+        if (modalMode === 'add') {
+          if (selectedRelType === 'spouse' && anchor) {
+            selectedColor = pickDistinctColor([anchor.color, ...anchor.spouseIds.map(sid => state.people[sid]?.color)]);
+          } else if (selectedRelType === 'father' && anchor && anchor.motherId && state.people[anchor.motherId]) {
+            selectedColor = pickDistinctColor([state.people[anchor.motherId].color]);
+          } else if (selectedRelType === 'mother' && anchor && anchor.fatherId && state.people[anchor.fatherId]) {
+            selectedColor = pickDistinctColor([state.people[anchor.fatherId].color]);
+          }
+        }
+        renderColorPicker();
+        updateSourceModeUI();
+      }
+
+      function updateSecondParentOptions() {
+        const anchorId = relAnchorSelect.value;
+        const anchor = state.people[anchorId];
+        if (modalMode === 'add' && (selectedRelType === 'son' || selectedRelType === 'daughter') && anchor && anchor.spouseIds.length > 0) {
+          secondParentWrap.classList.remove('hidden');
+          relSecondParentSelect.disabled = false;
+          relSecondParentSelect.required = true;
+          relSecondParentSelect.innerHTML = '';
+          for (const sid of anchor.spouseIds) {
+            const sp = state.people[sid];
+            if (sp) {
+              const opt = document.createElement('option');
+              opt.value = sid;
+              opt.textContent = sp.name;
+              relSecondParentSelect.appendChild(opt);
+            }
+          }
+          relSecondParentSelect.value = anchor.spouseIds[0];
+        } else {
+          secondParentWrap.classList.add('hidden');
+          relSecondParentSelect.required = false;
+        }
+      }
+
+      function updatePhotoPreviewUI(dataUrl) {
+        if (dataUrl) {
+          memberPhotoPreview.innerHTML = `<img src="${dataUrl}" alt="Preview" class="w-full h-full object-cover" />`;
+          btnClearPhoto.classList.remove('hidden');
+        } else {
+          memberPhotoPreview.innerHTML = `<svg class="w-5 h-5 text-pink-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`;
+          btnClearPhoto.classList.add('hidden');
+        }
+      }
+
+      function openAddModal(anchorId = state.rootId, relType = 'spouse') {
+        modalMode = 'add';
+        sourceMode = 'new';
+        editingPersonId = null;
+        modalTitle.textContent = 'Add Family Member';
+        relationSection.classList.remove('hidden');
+        btnDeleteMember.classList.add('hidden');
+
+        relAnchorSelect.innerHTML = '';
+        for (const p of Object.values(state.people)) {
+          const opt = document.createElement('option');
+          opt.value = p.id;
+          opt.textContent = p.name + (p.id === state.rootId ? ' (Me)' : '');
+          relAnchorSelect.appendChild(opt);
+        }
+        relAnchorSelect.value = anchorId || state.rootId;
+        selectedRelType = relType;
+
+        memberNameInput.value = '';
+        memberDobInput.value = '';
+        memberPobInput.value = '';
+        memberPhotoInput.value = '';
+        pendingPhotoData = null;
+        updatePhotoPreviewUI(null);
+
+        const anchorObj = state.people[relAnchorSelect.value];
+        selectedColor = pickDistinctColor(anchorObj ? [anchorObj.color] : []);
+        updateRelTypeButtons();
+
+        memberModal.classList.remove('hidden');
+        setTimeout(() => memberNameInput.focus(), 80);
+      }
+
+      function openEditModal(personId) {
+        const p = state.people[personId];
+        if (!p) return;
+        modalMode = 'edit';
+        sourceMode = 'new';
+        editingPersonId = personId;
+        updateSourceModeUI();
+        modalTitle.textContent = 'Edit Member';
+        relationSection.classList.add('hidden');
+        btnDeleteMember.classList.toggle('hidden', Object.keys(state.people).length <= 1);
+
+        memberNameInput.value = p.name;
+        memberDobInput.value = p.dob || '';
+        memberPobInput.value = p.pob || '';
+        memberPhotoInput.value = '';
+        pendingPhotoData = p.photo || null;
+        updatePhotoPreviewUI(pendingPhotoData);
+
+        selectedColor = p.color || 'pink';
+        renderColorPicker();
+
+        memberModal.classList.remove('hidden');
+      }
+
+      function closeMemberModal() {
+        memberModal.classList.add('hidden');
+      }
+
+      document.getElementById('btn-close-modal').addEventListener('click', closeMemberModal);
+      btnAddMember.addEventListener('click', () => openAddModal(state.rootId, 'spouse'));
+      relAnchorSelect.addEventListener('change', updateRelTypeButtons);
+      relSecondParentSelect.addEventListener('change', renderColorPicker);
+
+      document.querySelectorAll('.rel-type-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectedRelType = btn.dataset.rel;
+          updateRelTypeButtons();
+        });
+      });
+
+      memberPhotoInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        readImageAsDataUrl(file, (dataUrl) => {
+          pendingPhotoData = dataUrl;
+          updatePhotoPreviewUI(dataUrl);
+        });
+      });
+
+      btnClearPhoto.addEventListener('click', () => {
+        pendingPhotoData = null;
+        memberPhotoInput.value = '';
+        updatePhotoPreviewUI(null);
+      });
+
+      memberForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+
+        if (modalMode === 'add' && sourceMode === 'existing') {
+          const anchorId = relAnchorSelect.value;
+          const anchor = state.people[anchorId];
+          const targetId = existingPersonSelect.value;
+          const target = state.people[targetId];
+          if (!anchor || !target) return;
+
+          if (selectedRelType === 'spouse') {
+            addSpouseRelation(anchorId, targetId);
+          } else if (selectedRelType === 'son' || selectedRelType === 'daughter') {
+            const secondId = relSecondParentSelect.value;
+            const secondParent = state.people[secondId];
+            if (!secondParent || secondId === anchorId) {
+              showToast('Please select a spouse as the other parent.');
+              return;
+            }
+            target.gender = selectedRelType === 'son' ? 'male' : 'female';
+            if (!target.parentIds.includes(anchorId)) target.parentIds.push(anchorId);
+            if (!target.parentIds.includes(secondId)) target.parentIds.push(secondId);
+            if (anchor.gender === 'female' || secondParent.gender === 'male') {
+              target.fatherId = secondId;
+              target.motherId = anchorId;
+            } else {
+              target.fatherId = anchorId;
+              target.motherId = secondId;
+            }
+            target.color = getMixedChildColor(anchorId, secondId);
+            syncChildrenColors(targetId);
+          } else if (selectedRelType === 'father') {
+            if (hasFather(anchor)) {
+              showToast('This person already has a father.');
+              return;
+            }
+            target.gender = 'male';
+            anchor.fatherId = targetId;
+            if (!anchor.parentIds.includes(targetId)) anchor.parentIds.push(targetId);
+            if (anchor.motherId && state.people[anchor.motherId]) {
+              addSpouseRelation(targetId, anchor.motherId);
+              anchor.color = getMixedChildColor(targetId, anchor.motherId);
+              syncChildrenColors(anchorId);
+            }
+          } else if (selectedRelType === 'mother') {
+            if (hasMother(anchor)) {
+              showToast('This person already has a mother.');
+              return;
+            }
+            target.gender = 'female';
+            anchor.motherId = targetId;
+            if (!anchor.parentIds.includes(targetId)) anchor.parentIds.push(targetId);
+            if (anchor.fatherId && state.people[anchor.fatherId]) {
+              addSpouseRelation(anchor.fatherId, targetId);
+              anchor.color = getMixedChildColor(anchor.fatherId, targetId);
+              syncChildrenColors(anchorId);
+            }
+          }
+
+          saveState();
+          closeMemberModal();
+          renderTree();
+          fitTreeToView();
+          showToast('Linked ' + target.name + '!');
+          return;
+        }
+
+        const name = memberNameInput.value.trim();
+        if (!name) return;
+
+        if (modalMode === 'edit' && editingPersonId) {
+          const p = state.people[editingPersonId];
+          if (p) {
+            p.name = name;
+            p.dob = memberDobInput.value || '';
+            p.pob = memberPobInput.value.trim() || '';
+            p.photo = pendingPhotoData;
+            p.color = selectedColor;
+            syncChildrenColors(p.id);
+            saveState();
+            renderTree();
+            showToast('Updated ' + name);
+          }
+          closeMemberModal();
+          return;
+        }
+
+        // Add new member
+        const anchorId = relAnchorSelect.value;
+        const anchor = state.people[anchorId];
+        if (!anchor) return;
+
+        const newId = uid();
+        const newPerson = {
+          id: newId,
+          name,
+          dob: memberDobInput.value || '',
+          pob: memberPobInput.value.trim() || '',
+          photo: pendingPhotoData,
+          color: selectedColor,
+          spouseIds: [],
+          parentIds: [],
+          fatherId: null,
+          motherId: null
+        };
+
+        state.people[newId] = newPerson;
+
+        if (selectedRelType === 'spouse') {
+          addSpouseRelation(anchorId, newId);
+        } else if (selectedRelType === 'son' || selectedRelType === 'daughter') {
+          const secondId = relSecondParentSelect.value;
+          const secondParent = state.people[secondId];
+          if (!secondParent || secondId === anchorId) {
+            delete state.people[newId];
+            showToast('Please select a spouse as the other parent.');
+            return;
+          }
+          newPerson.gender = selectedRelType === 'son' ? 'male' : 'female';
+          newPerson.parentIds.push(anchorId, secondId);
+          if (anchor.gender === 'female' || secondParent.gender === 'male') {
+            newPerson.fatherId = secondId;
+            newPerson.motherId = anchorId;
+          } else {
+            newPerson.fatherId = anchorId;
+            newPerson.motherId = secondId;
+          }
+          newPerson.color = getMixedChildColor(anchorId, secondId);
+        } else if (selectedRelType === 'father') {
+          if (hasFather(anchor)) {
+            delete state.people[newId];
+            showToast('This person already has a father.');
+            return;
+          }
+          newPerson.gender = 'male';
+          anchor.fatherId = newId;
+          if (!anchor.parentIds.includes(newId)) anchor.parentIds.push(newId);
+          if (anchor.motherId && state.people[anchor.motherId]) {
+            addSpouseRelation(newId, anchor.motherId);
+            anchor.color = getMixedChildColor(newId, anchor.motherId);
+          }
+        } else if (selectedRelType === 'mother') {
+          if (hasMother(anchor)) {
+            delete state.people[newId];
+            showToast('This person already has a mother.');
+            return;
+          }
+          newPerson.gender = 'female';
+          anchor.motherId = newId;
+          if (!anchor.parentIds.includes(newId)) anchor.parentIds.push(newId);
+          if (anchor.fatherId && state.people[anchor.fatherId]) {
+            addSpouseRelation(anchor.fatherId, newId);
+            anchor.color = getMixedChildColor(anchor.fatherId, newId);
+          }
+        }
+
+        saveState();
+        closeMemberModal();
+        renderTree();
+        fitTreeToView();
+        showToast('Added ' + name + ' to the tree!');
+      });
+
+      btnDeleteMember.addEventListener('click', () => {
+        const p = state.people[editingPersonId];
+        if (!p) return;
+        closeMemberModal();
+        openConfirmModal(
+          `Remove ${p.name}?`,
+          'This will remove them from your family tree.',
+          () => deletePerson(editingPersonId)
+        );
+      });
+
+      // --- Person Detail Modal ---
+      function openDetailModal(personId) {
+        const p = state.people[personId];
+        if (!p) return;
+        detailPersonId = personId;
+        const theme = getPastel(p.color);
+
+        if (p.photo) {
+          detailAvatar.innerHTML = `<img src="${p.photo}" alt="${p.name}" class="w-full h-full object-cover" />`;
+          detailAvatar.style.backgroundColor = theme.avatarBg;
+        } else {
+          detailAvatar.textContent = getInitials(p.name);
+          detailAvatar.style.backgroundColor = theme.avatarBg;
+          detailAvatar.style.color = theme.text;
+        }
+        detailAvatar.style.borderColor = theme.ring;
+        detailName.textContent = p.name;
+
+        const parts = [];
+        if (p.dob) parts.push('Born ' + formatDob(p.dob));
+        if (p.pob) parts.push('in ' + p.pob);
+        detailMeta.textContent = parts.join(' ') || 'No birth details added yet';
+
+        const sBtn = document.getElementById('quick-add-son');
+        const dBtn = document.getElementById('quick-add-daughter');
+        const fBtn = document.getElementById('quick-add-father');
+        const mBtn = document.getElementById('quick-add-mother');
+        const spouseNote = document.getElementById('detail-spouse-note');
+        const hasSpouse = Boolean(p.spouseIds && p.spouseIds.length > 0);
+        const fTaken = hasFather(p);
+        const mTaken = hasMother(p);
+
+        sBtn.disabled = !hasSpouse;
+        dBtn.disabled = !hasSpouse;
+        spouseNote.classList.toggle('hidden', hasSpouse);
+
+        fBtn.disabled = fTaken;
+        mBtn.disabled = mTaken;
+        fBtn.querySelector('span:last-child').textContent = fTaken ? 'Father Set' : '+ Father';
+        mBtn.querySelector('span:last-child').textContent = mTaken ? 'Mother Set' : '+ Mother';
+
+        detailModal.classList.remove('hidden');
+      }
+
+      function closeDetailModal() {
+        detailModal.classList.add('hidden');
+      }
+
+      document.getElementById('btn-close-detail').addEventListener('click', closeDetailModal);
+      detailModal.addEventListener('click', (e) => { if (e.target === detailModal) closeDetailModal(); });
+      memberModal.addEventListener('click', (e) => { if (e.target === memberModal) closeMemberModal(); });
+
+      document.getElementById('quick-add-spouse').addEventListener('click', () => {
+        closeDetailModal();
+        openAddModal(detailPersonId, 'spouse');
+      });
+      document.getElementById('quick-add-son').addEventListener('click', () => {
+        closeDetailModal();
+        openAddModal(detailPersonId, 'son');
+      });
+      document.getElementById('quick-add-daughter').addEventListener('click', () => {
+        closeDetailModal();
+        openAddModal(detailPersonId, 'daughter');
+      });
+      document.getElementById('quick-add-father').addEventListener('click', () => {
+        closeDetailModal();
+        openAddModal(detailPersonId, 'father');
+      });
+      document.getElementById('quick-add-mother').addEventListener('click', () => {
+        closeDetailModal();
+        openAddModal(detailPersonId, 'mother');
+      });
+      document.getElementById('quick-edit-person').addEventListener('click', () => {
+        closeDetailModal();
+        openEditModal(detailPersonId);
+      });
+
+      // --- Confirm Modal ---
+      function openConfirmModal(title, desc, onOk) {
+        confirmTitle.textContent = title;
+        confirmDesc.textContent = desc;
+        confirmCallback = onOk;
+        confirmModal.classList.remove('hidden');
+      }
+
+      document.getElementById('btn-confirm-cancel').addEventListener('click', () => {
+        confirmModal.classList.add('hidden');
+        confirmCallback = null;
+      });
+      document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+        confirmModal.classList.add('hidden');
+        if (confirmCallback) confirmCallback();
+        confirmCallback = null;
+      });
+
+      btnReset.addEventListener('click', () => {
+        openConfirmModal(
+          'Start a fresh tree?',
+          'This will clear your current family tree so you can start over.',
+          () => {
+            state = { rootId: null, people: {} };
+            saveState();
+            initNameInput.value = '';
+            initDobInput.value = '';
+            initPobInput.value = '';
+            initPhotoData = null;
+            initPhotoPreview.innerHTML = `<svg class="w-6 h-6 text-pink-400 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span class="text-[10px] font-bold text-pink-500">Photo</span>`;
+            renderApp();
+          }
+        );
+      });
+
+      // --- High-DPI PNG Export (Pure Offscreen Canvas) ---
+      function drawRoundedRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+
+      function loadImg(src) {
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => resolve(null);
+          img.src = src;
+        });
+      }
+
+      function truncateCanvasText(ctx, text, maxW) {
+        if (ctx.measureText(text).width <= maxW) return text;
+        let s = text;
+        while (s.length > 1 && ctx.measureText(s + '…').width > maxW) {
+          s = s.slice(0, -1);
+        }
+        return s + '…';
+      }
+
+      btnExport.addEventListener('click', async () => {
+        showToast('Rendering family tree image...');
+        try {
+          if (document.fonts && document.fonts.ready) {
+            await document.fonts.ready;
+          }
+          computeLayout();
+          const { positions, bounds, links } = layoutCache;
+          const dpr = 2;
+          const headerH = 64;
+          const w = Math.max(480, bounds.width);
+          const h = bounds.height + headerH;
+
+          const canvas = document.createElement('canvas');
+          canvas.width = w * dpr;
+          canvas.height = h * dpr;
+          const ctx = canvas.getContext('2d');
+          ctx.scale(dpr, dpr);
+
+          // Cream background + subtle dots
+          ctx.fillStyle = '#FFFBF7';
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = '#EADFD7';
+          for (let dx = 12; dx < w; dx += 24) {
+            for (let dy = 12; dy < h; dy += 24) {
+              ctx.beginPath();
+              ctx.arc(dx, dy, 1.3, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+
+          // Cute title banner
+          const rootName = state.people[state.rootId]?.name || 'My';
+          ctx.fillStyle = '#3D314A';
+          ctx.font = '600 22px Fredoka, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`🌸 ${rootName}'s Family Tree`, w / 2, 42);
+
+          ctx.save();
+          ctx.translate(0, headerH);
+
+          // Draw Links
+          for (const link of links) {
+            if (link.type === 'spouse') {
+              ctx.save();
+              ctx.strokeStyle = '#F472B6';
+              ctx.lineWidth = 2.5;
+              ctx.setLineDash([5, 4]);
+              ctx.beginPath();
+              let hx, hy;
+              if (link.adjacent) {
+                ctx.moveTo(link.x1, link.y1);
+                ctx.lineTo(link.x2, link.y2);
+                hx = (link.x1 + link.x2) / 2;
+                hy = link.y1;
+              } else {
+                const mx = (link.x1 + link.x2) / 2;
+                const cy = link.y1 - 42;
+                ctx.moveTo(link.x1, link.y1);
+                ctx.quadraticCurveTo(mx, cy, link.x2, link.y2);
+                hx = mx;
+                hy = (link.y1 + cy) / 2;
+              }
+              ctx.stroke();
+              ctx.restore();
+
+              // Heart badge
+              ctx.fillStyle = '#FFF1F6';
+              ctx.strokeStyle = '#FBCFE8';
+              ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.arc(hx, hy, 10, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+              ctx.fillStyle = '#EC4899';
+              ctx.font = '11px sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText('♥', hx, hy + 0.5);
+            } else if (link.type === 'family') {
+              ctx.strokeStyle = '#CBD5E1';
+              ctx.lineWidth = 2.5;
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.moveTo(link.originX, link.originY);
+              ctx.lineTo(link.originX, link.busY);
+              const xs = [link.originX, ...link.children.map(c => c.x)];
+              const minBusX = Math.min(...xs);
+              const maxBusX = Math.max(...xs);
+              if (maxBusX > minBusX) {
+                ctx.moveTo(minBusX, link.busY);
+                ctx.lineTo(maxBusX, link.busY);
+              }
+              for (const ch of link.children) {
+                ctx.moveTo(ch.x, link.busY);
+                ctx.lineTo(ch.x, ch.y);
+              }
+              ctx.stroke();
+            }
+          }
+
+          // Preload photos
+          const photoMap = {};
+          await Promise.all(Object.values(state.people).map(async (p) => {
+            if (p.photo) photoMap[p.id] = await loadImg(p.photo);
+          }));
+
+          // Draw Cards
+          for (const [id, pos] of Object.entries(positions)) {
+            const p = state.people[id];
+            if (!p) continue;
+            const theme = getPastel(p.color);
+
+            // Soft shadow
+            ctx.save();
+            ctx.shadowColor = 'rgba(61, 49, 74, 0.1)';
+            ctx.shadowBlur = 16;
+            ctx.shadowOffsetY = 6;
+            drawRoundedRect(ctx, pos.x, pos.y, CARD_W, CARD_H, 22);
+            ctx.fillStyle = theme.bg;
+            ctx.fill();
+            ctx.restore();
+
+            // Border
+            drawRoundedRect(ctx, pos.x, pos.y, CARD_W, CARD_H, 22);
+            ctx.strokeStyle = theme.border;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Avatar
+            const cx = pos.x + CARD_W / 2;
+            const cy = pos.y + 36;
+            const r = 24;
+            const img = photoMap[id];
+            if (img) {
+              ctx.save();
+              ctx.beginPath();
+              ctx.arc(cx, cy, r, 0, Math.PI * 2);
+              ctx.clip();
+              // Cover crop
+              const scale = Math.max((r * 2) / img.width, (r * 2) / img.height);
+              const dw = img.width * scale;
+              const dh = img.height * scale;
+              ctx.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
+              ctx.restore();
+            } else {
+              ctx.fillStyle = theme.avatarBg;
+              ctx.beginPath();
+              ctx.arc(cx, cy, r, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = theme.text;
+              ctx.font = '700 15px Fredoka, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(getInitials(p.name), cx, cy + 1);
+            }
+            ctx.strokeStyle = theme.ring;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Name
+            ctx.fillStyle = '#3D314A';
+            ctx.font = '600 14px Fredoka, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'alphabetic';
+            ctx.fillText(truncateCanvasText(ctx, p.name, CARD_W - 20), cx, pos.y + 82);
+
+            // Meta
+            const dobStr = p.dob ? formatDob(p.dob) : '';
+            const metaText = [dobStr, p.pob].filter(Boolean).join(' · ') || (id === state.rootId ? 'Me' : 'Family');
+            ctx.fillStyle = '#7C6F89';
+            ctx.font = '600 11px Nunito, sans-serif';
+            ctx.fillText(truncateCanvasText(ctx, metaText, CARD_W - 20), cx, pos.y + 102);
+          }
+
+          ctx.restore();
+
+          // Trigger Download
+          canvas.toBlob((blob) => {
+            if (!blob) {
+              showToast('Could not export image.');
+              return;
+            }
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'family-tree.png';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showToast('Family tree downloaded as PNG! 🎉');
+          }, 'image/png');
+        } catch (err) {
+          showToast('Export failed. Please try again.');
+        }
+      });
+
+      // --- Init ---
+      window.addEventListener('resize', () => {
+        if (state.rootId) fitTreeToView();
+      });
+
+      loadState();
+      renderApp();
+    })();
+  </script>
+</body>
+</html>
